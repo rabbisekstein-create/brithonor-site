@@ -325,6 +325,12 @@ table.honors .step{
   body.printcert{background:#fff}
   body.printcert > *:not(#printArea){display:none !important}
   body.printcert #printArea{display:block}
+  #printArea .pk-print{font:10pt "IBM Plex Sans", sans-serif; color:#1A171B}
+  #printArea .pk-print h1{font:700 18pt "Frank Ruhl Libre", Georgia, serif; margin:0 0 4px}
+  #printArea .pk-print table{width:100%; border-collapse:collapse}
+  #printArea .pk-print th{text-align:left; font-size:8pt; text-transform:uppercase; letter-spacing:.06em; color:#6E6569; border-bottom:1px solid #8C6D33; padding:4px 6px}
+  #printArea .pk-print td{border-bottom:1px solid #E3DEDE; padding:5px 6px; vertical-align:top}
+  #printArea .pk-print tr{break-inside:avoid}
   #printArea .cert{
     --surface:#FFFFFF; --ink:#1A171B; --muted:#6E6569; --line-strong:#CFC7C8; --gold:#8C6D33;
     min-width:0; background:#fff; color:#1A171B;
@@ -340,6 +346,7 @@ table.honors .step{
   </div>
   <div class="seg" role="group" aria-label="Choose view">
     <button id="tabWork" aria-pressed="true">Mohel workspace</button>
+    <button id="tabPinkes" aria-pressed="false">Pinkes</button>
     <button id="tabFamily" aria-pressed="false">Family form</button>
     <button id="tabMe" aria-pressed="false">My details</button>
   </div>
@@ -385,6 +392,24 @@ table.honors .step{
 
   <!-- ============ MOHEL PROFILE ============ -->
   <div id="viewMe" hidden></div>
+
+  <!-- ============ PINKES (the mohel's own record; families never see it) ============ -->
+  <div id="viewPinkes" hidden>
+    <div class="toolbar">
+      <input class="search" id="pkSearch" type="search" placeholder="Search names, place, address" aria-label="Search the pinkes">
+      <select id="pkYear" class="search" style="flex:0 0 auto" aria-label="Year"></select>
+      <button class="btn ghost" id="pkCsv">Download for Excel</button>
+      <button class="btn ghost" id="pkPrint">Print</button>
+      <button class="btn" id="pkNew">Add an earlier bris</button>
+    </div>
+    <div class="cols">
+      <div class="panel">
+        <div class="panel-head"><span>Pinkes</span><span id="pkCount"></span></div>
+        <ul class="rows" id="pkList"></ul>
+      </div>
+      <div class="panel" id="pkDetail"></div>
+    </div>
+  </div>
 
 </div>
 
@@ -664,8 +689,9 @@ table.honors .step{
   }
 
   // Prints just the certificate. The browser's print dialog also offers "Save as PDF".
-  function printCert(r){
-    $("printArea").innerHTML = certificate(r);
+  function printCert(r){ printHtml(certificate(r)); }
+  function printHtml(html){
+    $("printArea").innerHTML = html;
     document.body.classList.add("printcert");
     var done = function(){ document.body.classList.remove("printcert"); window.removeEventListener("afterprint", done); };
     window.addEventListener("afterprint", done);
@@ -875,7 +901,12 @@ table.honors .step{
         field("place","Where the bris took place (as printed)", r.place) +
         field("familyPhone","Family phone (for WhatsApp)", r.familyPhone, "tel") +
         field("familyEmail","Family email", r.familyEmail, "email") +
-      '</div></div>';
+      '</div>' +
+      (r.brisDate && r.brisDate <= todayISO()
+        ? '<div class="actions"><button class="btn ghost small" data-act="openpinkes">Open in the pinkes</button>' +
+          '<span class="hint" style="align-self:center">Address, birth details and consent go there.</span></div>'
+        : '') +
+      '</div>';
 
     var all = honorsFor(r);
     var assigned = all.filter(function(x){ return honoreeOf(r, x); }).length;
@@ -957,7 +988,8 @@ table.honors .step{
       h += '<div class="field"><label for="pr_name">Name on the envelope</label>' +
           '<input id="pr_name" dir="auto" value="' + esc([r.father, r.mother].filter(Boolean).join(" & ")) + '"></div>' +
         '<div class="field"><label for="pr_addr">Mailing address</label>' +
-          '<textarea id="pr_addr" rows="3" dir="auto" placeholder="Street&#10;City, State ZIP"></textarea></div>' +
+          '<textarea id="pr_addr" rows="3" dir="auto" placeholder="Street&#10;City, State ZIP">' +
+          esc((pkById(r.id) || {}).address || "") + '</textarea></div>' +
         '<div class="actions"><button class="btn small" data-act="savemail">Add to the mail list</button>' +
           '<button class="btn ghost small" data-act="cancelmail">Cancel</button></div>';
     } else {
@@ -1443,6 +1475,283 @@ table.honors .step{
       (type || "text") + '" value="' + esc(value || "") + '"></div>';
   }
 
+  /* ---------- pinkes ---------- */
+  // The mohel's own record of every bris, kept under mohalim/{uid}/pinkes,
+  // which only he can open. A bris made in the app is in the pinkes on its date;
+  // its shared details (names, dates, place, phone) stay on the bris itself and
+  // only the private ones (address, birth details, consent, notes) live here.
+  // Earlier brissen are typed straight into the pinkes.
+  var pinkes = [], pcoll = null;
+  var pkSel = null, pkQuery = "", pkYear = "all";
+
+  var PK_FIELDS = [
+    {g:"The bris", k:"brisDate",    l:"Date of the bris", t:"date", s:1},
+    {g:"The bris", k:"hebrewDate",  l:"Hebrew date of the bris", s:1},
+    {g:"The bris", k:"place",       l:"Place", s:1},
+    {g:"The bris", k:"assisting",   l:"Assisting"},
+    {g:"Child",    k:"childEnglish",l:"English name", s:1},
+    {g:"Child",    k:"childHebrew", l:"Hebrew name", s:1},
+    {g:"Child",    k:"dob",         l:"Date of birth", t:"date", s:1},
+    {g:"Child",    k:"birthTime",   l:"Time of birth", t:"time", baby:1},
+    {g:"Child",    k:"hebrewDob",   l:"Hebrew date of birth", s:1},
+    {g:"Child",    k:"bornAt",      l:"Born at (weeks, how he was born)", baby:1},
+    {g:"Child",    k:"birthWeight", l:"Birth weight", baby:1},
+    {g:"Child",    k:"weightBefore",l:"Weight before the bris (and date)", baby:1},
+    {g:"Child",    k:"pediatrician",l:"Last pediatrician visit", t:"date", baby:1},
+    {g:"Family",   k:"father",      l:"Father", s:1},
+    {g:"Family",   k:"fatherHebrew",l:"Father — Hebrew name", s:1},
+    {g:"Family",   k:"mother",      l:"Mother", s:1},
+    {g:"Family",   k:"motherHebrew",l:"Mother — Hebrew name", s:1},
+    {g:"Family",   k:"address",     l:"Address", t:"area"},
+    {g:"Family",   k:"familyPhone", l:"Phone", t:"tel", s:1},
+    {g:"Family",   k:"familyEmail", l:"Email", t:"email", s:1},
+    {g:"Consent",  k:"consentDate", l:"Consent signed on", t:"date"},
+    {g:"Consent",  k:"consentLink", l:"Link to the signed form (Google Drive or similar)", t:"url"},
+    {g:"Notes",    k:"notes",       l:"Notes", t:"area"}
+  ];
+  var PK_SHARED = PK_FIELDS.filter(function(f){ return f.s; }).map(function(f){ return f.k; })
+    .concat(["kind"]);
+
+  function pkById(id){
+    for (var i = 0; i < pinkes.length; i++) if (pinkes[i].id === id) return pinkes[i];
+    return null;
+  }
+
+  // One line per bris: brissen in the app from their date on, plus earlier ones typed in.
+  function pkRows(){
+    var today = todayISO(), rows = [];
+    records.forEach(function(r){
+      if (!r.brisDate || r.brisDate > today) return;
+      rows.push({key:r.id, bris:r, p:pkById(r.id)});
+    });
+    pinkes.forEach(function(p){
+      if (p.brisCode && byId(p.brisCode)) return;
+      rows.push({key:p.id, bris:null, p:p});
+    });
+    // Numbered in order of the bris date, the way a pinkes is kept.
+    rows.sort(function(a,b){
+      var da = pkGet(a,"brisDate") || "9999", dbb = pkGet(b,"brisDate") || "9999";
+      return da === dbb ? String(pkGet(a,"createdAt")).localeCompare(String(pkGet(b,"createdAt"))) : da.localeCompare(dbb);
+    });
+    rows.forEach(function(row, i){ row.no = i + 1; });
+    return rows;
+  }
+  function pkGet(row, k){
+    if (row.bris && PK_SHARED.indexOf(k) !== -1) return row.bris[k] || "";
+    if (row.bris && k === "createdAt") return row.bris.createdAt || "";
+    return (row.p && row.p[k]) || "";
+  }
+  function pkKind(row){ return pkGet(row, "kind") || "infant"; }
+  function pkName(row){
+    return pkGet(row,"childEnglish") || pkGet(row,"childHebrew") || "Name not filled in";
+  }
+
+  function pkVisible(){
+    var rows = pkRows().slice().reverse();          // newest first
+    if (pkYear !== "all") rows = rows.filter(function(row){ return pkGet(row,"brisDate").slice(0,4) === pkYear; });
+    if (pkQuery){
+      var q = pkQuery.toLowerCase();
+      rows = rows.filter(function(row){
+        return ["childEnglish","childHebrew","father","mother","fatherHebrew","motherHebrew",
+                "place","address","assisting","familyPhone","notes"]
+          .map(function(k){ return pkGet(row, k); }).concat([row.bris ? row.bris.code : ""])
+          .join(" ").toLowerCase().indexOf(q) !== -1;
+      });
+    }
+    return rows;
+  }
+
+  function persistP(p){
+    if (!pcoll) return Promise.resolve();
+    var body = {}; for (var k in p) if (k !== "id") body[k] = p[k];
+    return pcoll.doc(p.id).set(body).catch(function(e){
+      toast("Could not save the pinkes: " + (e && e.code ? e.code : "error"));
+    });
+  }
+
+  function renderPinkes(){
+    var all = pkRows();
+    var years = {};
+    all.forEach(function(row){ var y = pkGet(row,"brisDate").slice(0,4); if (y) years[y] = 1; });
+    var ys = Object.keys(years).sort().reverse();
+    if (pkYear !== "all" && !years[pkYear]) pkYear = "all";
+    $("pkYear").innerHTML = '<option value="all">All years</option>' + ys.map(function(y){
+      return '<option value="' + y + '"' + (y === pkYear ? ' selected' : '') + '>' + y + '</option>';
+    }).join("");
+    renderPkList();
+    renderPkDetail();
+  }
+
+  function renderPkList(){
+    var rows = pkVisible();
+    $("pkCount").textContent = rows.length + (rows.length === 1 ? " bris" : " brissen");
+    if (!rows.length){
+      $("pkList").innerHTML = '<li><div class="empty">' + (pinkes.length || records.length
+        ? 'Nothing matches.'
+        : 'Each bris goes into the pinkes on its date. Brissen from before the app can be added with <strong>Add an earlier bris</strong>.') +
+        '</div></li>';
+      return;
+    }
+    $("pkList").innerHTML = rows.map(function(row){
+      var named = pkGet(row,"childEnglish") || pkGet(row,"childHebrew");
+      var parents = [pkGet(row,"father"), pkGet(row,"mother")].filter(Boolean).join(" & ");
+      return '<li><button class="row" data-pk="' + esc(row.key) + '" aria-current="' + (row.key === pkSel) + '">' +
+        '<span class="name' + (named ? '' : ' pending') + '" dir="auto">' + esc(pkName(row)) + '</span>' +
+        '<span class="meta"><span>No. ' + row.no + '</span><span>' + fmtDate(pkGet(row,"brisDate")) + '</span>' +
+        (parents ? '<span>' + esc(parents) + '</span>' : '') +
+        (pkKind(row) !== "infant" ? '<span class="chip draft">' + esc(kindLabel({kind:pkKind(row)})) + '</span>' : '') +
+        (pkGet(row,"consentDate") ? '' : '<span class="chip awaiting">No consent date</span>') +
+        '</span></button></li>';
+    }).join("");
+  }
+
+  function pkCurrent(){
+    var rows = pkRows();
+    for (var i = 0; i < rows.length; i++) if (rows[i].key === pkSel) return rows[i];
+    return null;
+  }
+
+  function renderPkDetail(){
+    var row = pkCurrent();
+    if (!row){
+      $("pkDetail").innerHTML = '<div class="empty" style="padding:56px 20px">Choose a bris on the left.' +
+        '<br><span class="hint">Only you can see the pinkes. Families never see it.</span></div>';
+      return;
+    }
+    var baby = pkKind(row) === "infant";
+    var h = '<div class="detail-head"><div class="detail-title" dir="auto">' + esc(pkName(row)) +
+      (pkGet(row,"childHebrew") && pkGet(row,"childEnglish") ? '<span class="heb">' + esc(pkGet(row,"childHebrew")) + '</span>' : '') +
+      '</div><div class="detail-sub">No. ' + row.no + ' &nbsp;·&nbsp; ' + fmtDate(pkGet(row,"brisDate")) +
+      (row.bris ? ' &nbsp;·&nbsp; Family code ' + esc(row.bris.code) : ' &nbsp;·&nbsp; Added by hand') + '</div></div>';
+
+    h += '<div class="section"><div class="field"><label for="pk_kind">Kind of bris</label><select id="pk_kind" data-pkf="kind">' +
+      KINDS.map(function(k){ return '<option value="' + k.v + '"' + (pkKind(row) === k.v ? ' selected' : '') + '>' + esc(k.l) + '</option>'; }).join("") +
+      '</select></div>' +
+      (row.bris ? '<p class="hint">Names, dates, place and phone are shared with this bris in the workspace. Change them in either place.</p>' : '') +
+      '</div>';
+
+    var groups = [];
+    PK_FIELDS.forEach(function(f){ if (groups.indexOf(f.g) === -1) groups.push(f.g); });
+    groups.forEach(function(g){
+      var fs = PK_FIELDS.filter(function(f){ return f.g === g && (baby || !f.baby); });
+      var title = g === "Child" ? (baby ? "The baby" : "Him") : g;
+      h += '<div class="section"><h3>' + esc(title) + '</h3><div class="grid2">' +
+        fs.filter(function(f){ return f.t !== "area" && f.t !== "url"; }).map(function(f){ return pkField(row, f); }).join("") +
+        '</div>' +
+        fs.filter(function(f){ return f.t === "area" || f.t === "url"; }).map(function(f){ return pkField(row, f); }).join("") +
+        (g === "Consent" && /^https?:\/\//i.test(pkGet(row,"consentLink"))
+          ? '<p><a href="' + esc(pkGet(row,"consentLink")) + '" target="_blank" rel="noopener">Open the signed form</a></p>' : '') +
+        '</div>';
+    });
+
+    h += '<div class="section"><div class="actions">' +
+      (row.bris ? '<button class="btn ghost small" data-pkact="open">Open in the workspace</button>'
+                : '<button class="btn ghost small" data-pkact="delete">Delete this entry</button>') +
+      '</div></div>';
+    $("pkDetail").innerHTML = h;
+  }
+
+  function pkField(row, f){
+    var v = pkGet(row, f.k), id = "pk_" + f.k;
+    var input = f.t === "area"
+      ? '<textarea id="' + id + '" data-pkf="' + f.k + '" rows="3" dir="auto">' + esc(v) + '</textarea>'
+      : '<input id="' + id + '" data-pkf="' + f.k + '" dir="auto" type="' + (f.t || "text") + '" value="' + esc(v) + '">';
+    return '<div class="field"><label for="' + id + '">' + esc(f.l) + '</label>' + input + '</div>';
+  }
+
+  function pkSet(row, k, v){
+    if (row.bris && PK_SHARED.indexOf(k) !== -1){
+      row.bris[k] = v; persist(row.bris);
+      return;
+    }
+    var p = row.p;
+    if (!p){
+      p = { id: row.key, brisCode: row.key, createdAt: new Date().toISOString() };
+      pinkes.push(p); row.p = p;
+    }
+    p[k] = v; persistP(p);
+  }
+
+  function pinkesCsv(){
+    var q = function(v){ return '"' + String(v == null ? "" : v).replace(/"/g,'""') + '"'; };
+    var cols = [["no","No."],["brisDate","Date of the bris"],["hebrewDate","Hebrew date"],["kind","Kind"]]
+      .concat(PK_FIELDS.filter(function(f){ return ["brisDate","hebrewDate"].indexOf(f.k) === -1; })
+        .map(function(f){ return [f.k, f.l]; }))
+      .concat([["code","Family code"]]);
+    var lines = [cols.map(function(c){ return q(c[1]); }).join(",")];
+    pkRows().filter(function(row){ return pkYear === "all" || pkGet(row,"brisDate").slice(0,4) === pkYear; })
+      .forEach(function(row){
+        lines.push(cols.map(function(c){
+          if (c[0] === "no") return q(row.no);
+          if (c[0] === "kind") return q(kindLabel({kind:pkKind(row)}));
+          if (c[0] === "code") return q(row.bris ? row.bris.code : "");
+          return q(pkGet(row, c[0]));
+        }).join(","));
+      });
+    return "﻿" + lines.join("\r\n") + "\r\n";
+  }
+
+  function printPinkes(){
+    var rows = pkRows().filter(function(row){ return pkYear === "all" || pkGet(row,"brisDate").slice(0,4) === pkYear; });
+    var td = function(v){ return '<td dir="auto">' + esc(v).replace(/\n/g, "<br>") + '</td>'; };
+    printHtml('<div class="pk-print"><h1>Pinkes' + (profile.name ? ' — ' + esc(profile.name) : '') + '</h1>' +
+      '<p style="margin:0 0 12px;color:#6E6569">' + (pkYear === "all" ? "All years" : pkYear) + ' · ' + rows.length + ' brissen</p>' +
+      '<table><thead><tr><th>No.</th><th>Date</th><th>Child</th><th>Parents</th><th>Born</th><th>Place</th><th>Address</th><th>Consent</th></tr></thead><tbody>' +
+      rows.map(function(row){
+        return '<tr>' + td(row.no) +
+          td(fmtDate(pkGet(row,"brisDate")) + (pkGet(row,"hebrewDate") ? "\n" + pkGet(row,"hebrewDate") : "")) +
+          td([pkGet(row,"childEnglish"), pkGet(row,"childHebrew")].filter(Boolean).join("\n")) +
+          td([pkGet(row,"father"), pkGet(row,"mother")].filter(Boolean).join("\n")) +
+          td(pkGet(row,"dob") ? fmtDate(pkGet(row,"dob")) : "") +
+          td([pkGet(row,"place"), pkGet(row,"assisting") ? "Assisting: " + pkGet(row,"assisting") : ""].filter(Boolean).join("\n")) +
+          td(pkGet(row,"address")) +
+          td(pkGet(row,"consentDate") ? fmtDate(pkGet(row,"consentDate")) : "") + '</tr>';
+      }).join("") + '</tbody></table></div>');
+  }
+
+  $("tabPinkes").addEventListener("click", function(){ view = "pinkes"; render(); });
+  $("pkSearch").addEventListener("input", function(e){ pkQuery = e.target.value; renderPkList(); });
+  $("pkYear").addEventListener("change", function(e){ pkYear = e.target.value; renderPkList(); });
+  $("pkList").addEventListener("click", function(e){
+    var b = e.target.closest("[data-pk]"); if (!b) return;
+    pkSel = b.getAttribute("data-pk"); renderPkList(); renderPkDetail();
+  });
+  $("pkNew").addEventListener("click", function(){
+    var p = { id: "p" + Date.now().toString(36), kind: "infant", createdAt: new Date().toISOString(),
+              place: profile.place || "" };
+    pinkes.push(p); persistP(p);
+    pkSel = p.id; pkQuery = ""; $("pkSearch").value = ""; pkYear = "all";
+    renderPinkes();
+    $("pk_brisDate").focus();
+  });
+  $("pkCsv").addEventListener("click", function(){
+    dl.save({ filename: "pinkes" + (pkYear === "all" ? "" : "-" + pkYear) + ".csv", data: pinkesCsv() })
+      .then(function(){ toast("Pinkes saved — opens in Excel"); }, function(){ toast("Could not save the file"); });
+  });
+  $("pkPrint").addEventListener("click", printPinkes);
+  $("pkDetail").addEventListener("change", function(e){
+    var el = e.target.closest("[data-pkf]"); if (!el) return;
+    var row = pkCurrent(); if (!row) return;
+    var k = el.getAttribute("data-pkf");
+    pkSet(row, k, el.value.trim());
+    // a new date can change the numbering, and a new kind changes the fields
+    if (k === "brisDate" || k === "kind" || k === "consentLink") { renderPinkes(); return; }
+    renderPkList();
+  });
+  $("pkDetail").addEventListener("click", function(e){
+    var b = e.target.closest("[data-pkact]"); if (!b) return;
+    var row = pkCurrent(); if (!row) return;
+    var act = b.getAttribute("data-pkact");
+    if (act === "open"){ selectedId = row.bris.id; view = "work"; render(); }
+    else if (act === "delete" && !row.bris){
+      if (!confirm("Delete this entry from the pinkes? This cannot be undone.")) return;
+      pinkes = pinkes.filter(function(p){ return p.id !== row.key; });
+      if (pcoll) pcoll.doc(row.key).delete().catch(function(){ toast("Could not delete"); });
+      pkSel = null; renderPinkes(); toast("Entry deleted");
+    }
+  });
+  enterMovesOn($("pkDetail"));
+
   /* ---------- render ---------- */
   function render(){
     var mohel = !!user;
@@ -1453,11 +1762,14 @@ table.honors .step{
     $("viewWork").hidden = (view !== "work");
     $("viewFamily").hidden = (view !== "family");
     $("viewMe").hidden = (view !== "me");
+    $("viewPinkes").hidden = (view !== "pinkes");
+    $("tabPinkes").setAttribute("aria-pressed", String(view === "pinkes"));
     $("tabWork").setAttribute("aria-pressed", String(view === "work"));
     $("tabFamily").setAttribute("aria-pressed", String(view === "family"));
     $("tabMe").setAttribute("aria-pressed", String(view === "me"));
     if (view === "work"){ renderList(); renderDetail(); }
     else if (view === "me") renderProfile();
+    else if (view === "pinkes") renderPinkes();
     else renderFamily();
   }
 
@@ -1513,6 +1825,10 @@ table.honors .step{
     else if (act === "openform"){ view = "family"; familyCode = r.code; render(); }
     else if (act === "sent"){ r.status = "awaiting"; persist(r); render(); toast("Marked as sent"); }
     else if (act === "printcert"){ printCert(r); }
+    else if (act === "openpinkes"){
+      pkSel = r.id; pkQuery = ""; $("pkSearch").value = ""; pkYear = "all";
+      view = "pinkes"; render();
+    }
     else if (act === "wa"){
       window.open(waLink(r), "_blank", "noopener");
       markSent(r, "WhatsApp");
@@ -1684,7 +2000,7 @@ table.honors .step{
     if (!user){
       profile = { practice:"", name:"", nameHebrew:"", place:"", phone:"" };
       $("practiceName").textContent = "";
-      pdoc = tdoc = null;
+      pdoc = tdoc = pcoll = null; pinkes = []; pkSel = null;
       render();
       if (familyCode) watchFamily(familyCode);
       return;
@@ -1692,6 +2008,13 @@ table.honors .step{
     if (!familyCode) view = "work";
     pdoc = db.collection("mohalim").doc(user.uid);
     tdoc = pdoc.collection("settings").doc("certificate");
+    pcoll = pdoc.collection("pinkes");
+    unsub.push(pcoll.onSnapshot(function(snap){
+      pinkes = snap.docs.map(function(doc){ return Object.assign({id:doc.id}, doc.data() || {}); });
+      // don't redraw under his cursor while he is typing in the pinkes
+      if (view === "pinkes" && !$("pkDetail").contains(document.activeElement)) renderPinkes();
+      else if (view === "pinkes") renderPkList();
+    }, function(){}));
     unsub.push(pdoc.onSnapshot(function(snap){
       if (!snap.exists) return;
       profile = Object.assign(profile, snap.data() || {});
