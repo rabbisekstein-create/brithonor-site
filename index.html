@@ -308,6 +308,28 @@ table.honors .step{
   background:var(--wait-soft); color:var(--wait); font-size:12.5px;
   padding:7px 14px; text-align:center; font-weight:500;
 }
+.addr{
+  white-space:pre-line; font-size:14.5px; line-height:1.5;
+  background:var(--surface); border:1px solid var(--line); border-radius:7px; padding:9px 12px;
+}
+.subhead{
+  font-size:11.5px; text-transform:uppercase; letter-spacing:.09em;
+  color:var(--faint); margin:20px 0 10px; font-weight:600;
+}
+.chipbtn .n{font-family:var(--mono); font-size:11px; margin-inline-start:3px; opacity:.8}
+
+/* ---------- printing the certificate ---------- */
+#printArea{display:none}
+@media print{
+  @page{margin:.5in}
+  body.printcert{background:#fff}
+  body.printcert > *:not(#printArea){display:none !important}
+  body.printcert #printArea{display:block}
+  #printArea .cert{
+    --surface:#FFFFFF; --ink:#1A171B; --muted:#6E6569; --line-strong:#CFC7C8; --gold:#8C6D33;
+    min-width:0; background:#fff; color:#1A171B;
+  }
+}
 @media (prefers-reduced-motion:reduce){ *{animation:none !important; transition:none !important} }
 </style>
 
@@ -337,7 +359,9 @@ table.honors .step{
         <button class="chipbtn" data-filter="all" aria-pressed="true">All</button>
         <button class="chipbtn" data-filter="awaiting" aria-pressed="false">Awaiting family</button>
         <button class="chipbtn" data-filter="details" aria-pressed="false">Ready to issue</button>
-        <button class="chipbtn" data-filter="issued" aria-pressed="false">Issued</button>
+        <button class="chipbtn" data-filter="due" aria-pressed="false">Certificate due<span class="n" id="nDue"></span></button>
+        <button class="chipbtn" data-filter="mail" aria-pressed="false">To mail<span class="n" id="nMail"></span></button>
+        <button class="chipbtn" data-filter="issued" aria-pressed="false">Sent</button>
       </div>
       <select id="newKind" class="search" style="flex:0 0 auto" aria-label="Kind of bris">
         <option value="infant">Baby</option>
@@ -363,6 +387,8 @@ table.honors .step{
   <div id="viewMe" hidden></div>
 
 </div>
+
+<div id="printArea" aria-hidden="true"></div>
 
 <script>
 (function(){
@@ -488,7 +514,7 @@ table.honors .step{
     draft:    {cls:"draft",    label:"Draft"},
     awaiting: {cls:"awaiting", label:"Awaiting family"},
     details:  {cls:"details",  label:"Ready to issue"},
-    issued:   {cls:"issued",   label:"Certificate issued"}
+    issued:   {cls:"issued",   label:"Certificate sent"}
   };
 
   /* ---------- state ---------- */
@@ -592,6 +618,68 @@ table.honors .step{
     return M[Number(p[1])-1] + " " + Number(p[2]) + ", " + p[0];
   }
 
+  /* ---------- sending the certificate ---------- */
+  function todayISO(){
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+  }
+  function addDays(iso, n){
+    var p = String(iso).split("-").map(Number);
+    var d = new Date(p[0], p[1]-1, p[2] + n);
+    return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+  }
+  // The certificate goes to the parents the day after the bris.
+  function certDue(r){ return !!r.brisDate && r.brisDate < todayISO() && !r.certSentAt; }
+  function toMail(r){ return !!(r.printRequest && r.printRequest.requestedAt) && !r.printMailedAt; }
+
+  // What the certificate still lacks. The mohel fills most of these in himself.
+  function certMissing(r){
+    var out = [];
+    if (!r.childHebrew && !r.childEnglish) out.push(isAdult(r) ? "his name" : "the child's name");
+    if (!r.father) out.push("the father's name");
+    if (!r.mother && !isAdult(r)) out.push("the mother's name");
+    if (!isAdult(r) && !r.hebrewDob) out.push("the Hebrew date of birth");
+    if (!r.hebrewDate) out.push("the Hebrew date of the bris");
+    if (!r.mohelHebrew && !r.mohel) out.push("the mohel's name");
+    return out;
+  }
+
+  function certMessage(r){
+    var who = isAdult(r) ? "your bris" : (r.childEnglish ? r.childEnglish + "'s bris" : "your son's bris");
+    return "Mazel tov! Here is the certificate of " + who + ":\n" + familyLink(r) +
+      "\n\nYou can print it or save it from that page. If you would like a printed copy " +
+      "mailed to you, you can ask for one there too." +
+      (profile.name ? "\n\n" + profile.name : "");
+  }
+  function waLink(r){
+    var d = String(r.familyPhone || "").replace(/\D/g, "");
+    if (d.length === 10) d = "1" + d;        // US number without the country code
+    return "https://wa.me/" + d + "?text=" + encodeURIComponent(certMessage(r));
+  }
+  function mailLink(r){
+    var who = isAdult(r) ? "your bris" : (r.childEnglish ? r.childEnglish + "'s bris" : "your son's bris");
+    return "mailto:" + encodeURIComponent(r.familyEmail || "") +
+      "?subject=" + encodeURIComponent("The certificate of " + who) +
+      "&body=" + encodeURIComponent(certMessage(r));
+  }
+
+  // Prints just the certificate. The browser's print dialog also offers "Save as PDF".
+  function printCert(r){
+    $("printArea").innerHTML = certificate(r);
+    document.body.classList.add("printcert");
+    var done = function(){ document.body.classList.remove("printcert"); window.removeEventListener("afterprint", done); };
+    window.addEventListener("afterprint", done);
+    var go = function(){ window.print(); };
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(go, go); else go();
+  }
+
+  function markSent(r, via){
+    var now = new Date().toISOString();
+    r.certSentAt = now; r.certSentVia = via || "";
+    if (r.status !== "issued"){ r.status = "issued"; r.issuedAt = now; }
+    persist(r); render();
+  }
+
   function toast(msg){
     var t = document.createElement("div");
     t.className = "toast"; t.textContent = msg; t.setAttribute("role","status");
@@ -651,7 +739,9 @@ table.honors .step{
     var out = records.slice().sort(function(a,b){
       return String(b.brisDate||b.createdAt||"").localeCompare(String(a.brisDate||a.createdAt||""));
     });
-    if (filter !== "all") out = out.filter(function(r){ return r.status === filter; });
+    if (filter === "due") out = out.filter(certDue);
+    else if (filter === "mail") out = out.filter(toMail);
+    else if (filter !== "all") out = out.filter(function(r){ return r.status === filter; });
     if (query){
       var q = query.toLowerCase();
       out = out.filter(function(r){
@@ -664,6 +754,9 @@ table.honors .step{
 
   function renderList(){
     var items = visible();
+    var nd = records.filter(certDue).length, nm = records.filter(toMail).length;
+    $("nDue").textContent = nd ? nd : "";
+    $("nMail").textContent = nm ? nm : "";
     $("countLabel").textContent = items.length + (items.length === 1 ? " record" : " records");
     if (!items.length){
       $("list").innerHTML = '<li><div class="empty">No brissen match. Start one with <strong>New bris</strong>.</div></li>';
@@ -677,7 +770,10 @@ table.honors .step{
       return '<li><button class="row" data-id="' + esc(r.id) + '" aria-current="' +
         (r.id === selectedId) + '">' + nm +
         '<span class="meta"><span>' + esc(r.code) + '</span><span>' + fmtDate(r.brisDate) + '</span>' +
-        '<span class="chip ' + st.cls + '">' + st.label + '</span></span></button></li>';
+        '<span class="chip ' + st.cls + '">' + st.label + '</span>' +
+        (certDue(r) ? '<span class="chip awaiting">Certificate due</span>' : '') +
+        (toMail(r) ? '<span class="chip details">To mail</span>' : '') +
+        '</span></button></li>';
     }).join("");
   }
 
@@ -777,6 +873,8 @@ table.honors .step{
         field("mohel","Mohel", r.mohel) +
         field("mohelHebrew","Mohel — Hebrew name (for the certificate)", r.mohelHebrew) +
         field("place","Where the bris took place (as printed)", r.place) +
+        field("familyPhone","Family phone (for WhatsApp)", r.familyPhone, "tel") +
+        field("familyEmail","Family email", r.familyEmail, "email") +
       '</div></div>';
 
     var all = honorsFor(r);
@@ -793,14 +891,81 @@ table.honors .step{
 
     h += '<div class="section"><h3>Certificate preview</h3>' + certificate(r) +
       '<div class="actions" style="margin-top:14px">' +
-        (r.status === "issued"
-          ? '<button class="btn ghost" data-act="reissue">Reissue a copy</button>' +
-            '<span class="hint" style="align-self:center">Issued ' + fmtDate((r.issuedAt||"").slice(0,10)) +
-            (r.reissues ? ' · ' + r.reissues + ' reissue' + (r.reissues>1?'s':'') : '') + '</span>'
-          : '<button class="btn" data-act="issue">Mark certificate issued</button>') +
+        '<button class="btn ghost small" data-act="printcert">Print or save as PDF</button>' +
       '</div></div>';
 
+    h += '<div class="section" id="sendSection"><h3>Send the certificate</h3>' + sendSection(r) + '</div>';
+
     $("detail").innerHTML = h;
+  }
+
+  var addingMail = false;   // the mohel is typing in a mailing request himself
+
+  function sendSection(r){
+    var h = '';
+    var missing = certMissing(r);
+
+    if (r.certSentAt){
+      h += '<div class="note" style="background:var(--ok-soft)">Sent to the family on ' +
+        fmtDate(r.certSentAt.slice(0,10)) + (r.certSentVia ? ' by ' + esc(r.certSentVia) : '') +
+        '. Their link now opens the certificate, where they can print it, save it, or ask for a printed copy.</div>' +
+        '<div class="actions" style="margin-top:11px">' +
+          '<button class="btn ghost small" data-act="wa">Send again by WhatsApp</button>' +
+          '<button class="btn ghost small" data-act="email">Send again by email</button>' +
+          '<button class="btn ghost small" data-act="unsend">Not sent after all</button>' +
+        '</div>';
+    } else if (!r.brisDate){
+      h += '<p class="hint">Set the date of the bris first.</p>';
+    } else {
+      h += '<p class="hint" style="margin-bottom:11px">' +
+        (r.brisDate >= todayISO()
+          ? 'Goes to the parents the day after the bris. On ' + fmtDate(addDays(r.brisDate, 1)) +
+            ' it shows up under <strong>Certificate due</strong>.'
+          : '<strong>Due now.</strong> The bris was ' + fmtDate(r.brisDate) + '.') +
+        ' Sending gives them a link that opens the certificate, so check the preview above first.</p>' +
+        (missing.length
+          ? '<div class="note" style="margin-bottom:11px">Still missing on the certificate: ' +
+            esc(missing.join(", ")) + '. Fill these in under Bris details, or they print as a blank line.</div>'
+          : '') +
+        '<div class="actions">' +
+          '<button class="btn small" data-act="wa">Send by WhatsApp</button>' +
+          '<button class="btn ghost small" data-act="email">Send by email</button>' +
+          '<button class="btn ghost small" data-act="copymsg">Copy the message</button>' +
+          '<button class="btn ghost small" data-act="marksent">Mark as sent</button>' +
+        '</div>' +
+        (r.familyPhone ? '' : '<p class="hint" style="margin-top:8px">No family phone yet, so WhatsApp will ask you to pick the contact.</p>');
+    }
+
+    h += '<div class="subhead">Printed copy by mail</div>';
+    var pr = r.printRequest;
+    if (pr && pr.requestedAt){
+      h += '<div class="linkbox">' +
+        '<div class="addr" dir="auto">' + esc([pr.name, pr.address].filter(Boolean).join("\n")) + '</div>' +
+        '<div class="hint">Asked for on ' + fmtDate(pr.requestedAt.slice(0,10)) +
+          (pr.by === "mohel" ? ' (added by you)' : ' by the family') +
+          (r.reissues ? ' · ' + r.reissues + ' earlier cop' + (r.reissues > 1 ? 'ies' : 'y') + ' mailed' : '') + '</div>' +
+        (r.printMailedAt
+          ? '<div class="hint"><strong>Mailed ' + fmtDate(r.printMailedAt.slice(0,10)) + '.</strong></div>' +
+            '<div class="actions"><button class="btn ghost small" data-act="mailagain">Mail another copy</button></div>'
+          : '<div class="actions">' +
+              '<button class="btn small" data-act="printcert">Print the certificate</button>' +
+              '<button class="btn ghost small" data-act="mailed">Mark as mailed</button>' +
+              '<button class="btn ghost small" data-act="removemail">Remove the request</button>' +
+            '</div>') +
+        '</div>';
+    } else if (addingMail){
+      h += '<div class="field"><label for="pr_name">Name on the envelope</label>' +
+          '<input id="pr_name" dir="auto" value="' + esc([r.father, r.mother].filter(Boolean).join(" & ")) + '"></div>' +
+        '<div class="field"><label for="pr_addr">Mailing address</label>' +
+          '<textarea id="pr_addr" rows="3" dir="auto" placeholder="Street&#10;City, State ZIP"></textarea></div>' +
+        '<div class="actions"><button class="btn small" data-act="savemail">Add to the mail list</button>' +
+          '<button class="btn ghost small" data-act="cancelmail">Cancel</button></div>';
+    } else {
+      h += '<p class="hint" style="margin-bottom:10px">When the family asks for a printed copy, their address shows up here ' +
+        'and the bris goes on the <strong>To mail</strong> list. If they asked you directly, add it yourself.</p>' +
+        '<div class="actions"><button class="btn ghost small" data-act="addmail">Add a mailing request</button></div>';
+    }
+    return h;
   }
 
   function kibudimCsv(r){
@@ -1007,6 +1172,8 @@ table.honors .step{
       return;
     }
 
+    if (r.status === "issued"){ renderFamilyCert(r); return; }
+
     var adult = isAdult(r);
     h += '<div class="family-hero"><div class="kicker">' + (adult && !r.childEnglish ? 'Your bris' : 'Bris of') + '</div>' +
       '<h2>' + esc(r.childEnglish || (adult ? "Welcome" : "your son")) + '</h2>' +
@@ -1018,6 +1185,7 @@ table.honors .step{
       ffield("childHebrew", adult ? "Your Hebrew name" : "Hebrew name", r.childHebrew) +
       ffield("dob","Date of birth", r.dob, "date") +
       ffield("familyPhone","Your phone", r.familyPhone, "tel") +
+      ffield("familyEmail","Your email (optional)", r.familyEmail, "email") +
     '</div>' +
     '</div><div class="section"><h3>' + (adult ? 'Your parents <span style="text-transform:none;letter-spacing:0">(optional — for the certificate)</span>' : 'The parents') + '</h3><div class="grid2">' +
       ffield("father","Father", r.father) +
@@ -1170,6 +1338,54 @@ table.honors .step{
     });
   }
 
+  // Once the mohel sends the certificate, the family's link opens it.
+  function renderFamilyCert(r){
+    var adult = isAdult(r);
+    var pr = r.printRequest;
+    var h = '<div class="family">' +
+      '<div class="family-hero"><div class="kicker">Mazel tov</div>' +
+      '<h2>' + esc(r.childEnglish || "Your certificate") + '</h2>' +
+      '<p>The certificate of ' + (adult ? 'your bris' : 'your son’s bris') +
+      '. Print it, or save it as a PDF to keep.</p></div>' +
+      '<div class="panel"><div class="section">' + certificate(r) +
+      '<div class="actions" style="margin-top:14px">' +
+        '<button class="btn" id="famPrint">Print or save as PDF</button></div>' +
+      '<p class="hint" style="margin-top:8px">To save it, choose “Save as PDF” in the print window.</p></div>' +
+      '<div class="section"><h3>A printed copy by mail</h3>';
+
+    if (pr && pr.requestedAt){
+      h += (r.printMailedAt
+          ? '<div class="note">Your printed copy was mailed on ' + fmtDate(r.printMailedAt.slice(0,10)) + '.</div>'
+          : '<div class="note">We have your request. Your printed copy will be mailed to:</div>') +
+        '<div class="addr" dir="auto" style="margin-top:10px">' +
+          esc([pr.name, pr.address].filter(Boolean).join("\n")) + '</div>';
+    } else {
+      h += '<p class="hint" style="margin-bottom:12px">Would you like a printed copy mailed to you? ' +
+          'Tell us where to send it.</p>' +
+        '<div class="field"><label for="pr_name">Name on the envelope</label>' +
+          '<input id="pr_name" dir="auto" value="' + esc([r.father, r.mother].filter(Boolean).join(" & ")) + '"></div>' +
+        '<div class="field"><label for="pr_addr">Mailing address</label>' +
+          '<textarea id="pr_addr" rows="3" dir="auto" placeholder="Street&#10;City, State ZIP"></textarea></div>' +
+        '<div class="actions"><button class="btn" id="famMail">Mail me a printed copy</button></div>';
+    }
+    h += '</div><div class="section"><div class="actions">' +
+      '<button class="btn ghost" id="familyBack">Use a different code</button></div></div></div></div>';
+
+    $("viewFamily").innerHTML = h;
+    $("familyBack").addEventListener("click", function(){ familyCode = ""; renderFamily(); });
+    $("famPrint").addEventListener("click", function(){ printCert(r); });
+    var fm = $("famMail");
+    if (fm) fm.addEventListener("click", function(){
+      var rec = byCode(familyCode); if (!rec) return;
+      var addr = $("pr_addr").value.trim();
+      if (!addr){ toast("Fill in your mailing address"); $("pr_addr").focus(); return; }
+      rec.printRequest = { name: $("pr_name").value.trim(), address: addr,
+                           requestedAt: new Date().toISOString(), by: "family" };
+      persist(rec); render();
+      toast("Request sent to your mohel");
+    });
+  }
+
   function captureFamilyInputs(rec){
     var root = $("viewFamily");
     root.querySelectorAll("[data-field]").forEach(function(el){
@@ -1276,6 +1492,7 @@ table.honors .step{
     var btn = e.target.closest("[data-id]");
     if (!btn) return;
     selectedId = btn.getAttribute("data-id");
+    addingMail = false;
     render();
   });
 
@@ -1295,9 +1512,54 @@ table.honors .step{
     }
     else if (act === "openform"){ view = "family"; familyCode = r.code; render(); }
     else if (act === "sent"){ r.status = "awaiting"; persist(r); render(); toast("Marked as sent"); }
-    else if (act === "issue"){
-      r.status = "issued"; r.issuedAt = new Date().toISOString();
-      persist(r); render(); toast("Certificate marked issued");
+    else if (act === "printcert"){ printCert(r); }
+    else if (act === "wa"){
+      window.open(waLink(r), "_blank", "noopener");
+      markSent(r, "WhatsApp");
+    }
+    else if (act === "email"){
+      window.location.href = mailLink(r);
+      markSent(r, "email");
+    }
+    else if (act === "copymsg"){
+      var msg = certMessage(r);
+      if (navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(msg).then(function(){
+          toast("Message copied. Mark it as sent once it goes out");
+        }, function(){ toast("Copy blocked by the browser"); });
+      } else toast("Copy is not available here");
+    }
+    else if (act === "marksent"){ markSent(r, ""); toast("Marked as sent"); }
+    else if (act === "unsend"){
+      r.certSentAt = ""; r.certSentVia = ""; r.issuedAt = "";
+      r.status = r.submittedAt ? "details" : "awaiting";
+      persist(r); render(); toast("Marked as not sent");
+    }
+    else if (act === "addmail"){ addingMail = true; renderDetail(); $("pr_addr").focus(); }
+    else if (act === "cancelmail"){ addingMail = false; renderDetail(); }
+    else if (act === "savemail"){
+      var addr = $("pr_addr").value.trim();
+      if (!addr){ toast("Fill in the mailing address"); $("pr_addr").focus(); return; }
+      r.printRequest = { name: $("pr_name").value.trim(), address: addr,
+                         requestedAt: new Date().toISOString(), by: "mohel" };
+      r.printMailedAt = "";
+      addingMail = false;
+      persist(r); render(); toast("Added to the mail list");
+    }
+    else if (act === "mailed"){
+      r.printMailedAt = new Date().toISOString();
+      persist(r); render(); toast("Marked as mailed");
+    }
+    else if (act === "mailagain"){
+      r.reissues = (r.reissues || 0) + 1;
+      r.printRequest.requestedAt = new Date().toISOString();
+      r.printRequest.by = "mohel";
+      r.printMailedAt = "";
+      persist(r); render(); toast("Back on the mail list");
+    }
+    else if (act === "removemail"){
+      r.printRequest = null; r.printMailedAt = "";
+      persist(r); render(); toast("Request removed");
     }
     else if (act === "dlhonors"){ downloadKibudim(r); }
     else if (act === "dlpdf"){ downloadKibudimPdf(r); }
@@ -1321,10 +1583,6 @@ table.honors .step{
       r.templateId = templates[0] ? templates[0].id : "";
       saveTemplates(); persist(r); render(); toast("Template deleted");
     }
-    else if (act === "reissue"){
-      r.reissues = (r.reissues || 0) + 1;
-      persist(r); render(); toast("Reissue logged");
-    }
   });
 
   $("detail").addEventListener("change", function(e){
@@ -1346,6 +1604,9 @@ table.honors .step{
     }
     persist(r);
     renderList();
+    // keep the "still missing" note and the WhatsApp hint current
+    var ss = $("sendSection");
+    if (ss) ss.innerHTML = '<h3>Send the certificate</h3>' + sendSection(r);
   });
 
   // Enter should walk down the form, not sit there doing nothing.
