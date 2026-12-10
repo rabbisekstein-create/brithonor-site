@@ -345,6 +345,7 @@ table.honors .step{
 .namecheck .nc-row{padding:7px 0; border-top:1px solid var(--line)}
 .namecheck .nc-name{font:500 21px "Frank Ruhl Libre", Georgia, serif}
 .namecheck .nc-hon{color:var(--muted); font-size:13px}
+.namecheck .nc-rel{color:var(--accent, #7A2E2E); font-size:13px; margin-top:3px}
 
 /* ---------- printing the certificate ---------- */
 #printArea{display:none}
@@ -1357,6 +1358,21 @@ table.honors .step{
     });
     return list;
   }
+  // A name written as a relation ("זקינו", "Uncle", "Bubby") reads oddly on a card
+  // addressed to that person. Only a gentle note; nothing is blocked.
+  var RELATION_WORDS = ["זקינו","זקנו","זקניו","זקנתו","סבו","סבתו","סבא","סבתא","אביו","אבי מורי","אמו","אמי מורתי",
+    "דודו","דודתו","דודיו","אחיו","אחותו","גיסו","גיסתו","חותנו","חותנתו","חמיו","חמותו","בן דודו","בת דודו",
+    "זיידע","זיידי","באבע","באבי","טאטי","מאמי","פעטער","מומע","שוואגער","שווער","שוויגער",
+    "grandpa","grandfather","grandma","grandmother","zaidy","zeidy","zeide","zaide","zaidie","bubby","bubbie","bubbe",
+    "uncle","aunt","auntie","tatty","totty","father","mother","my","his","the","brother","sister","cousin","father-in-law","mother-in-law"];
+  function relationWord(name){
+    var t = String(name || "").trim().toLowerCase().replace(/^(r['’]|rav|rabbi|reb|הרב|ר['׳])\s+/, "");
+    for (var i = 0; i < RELATION_WORDS.length; i++){
+      var w = RELATION_WORDS[i];
+      if (t === w || t.indexOf(w + " ") === 0 || t.indexOf(w + ",") === 0 || t.indexOf(w + "'s") === 0) return RELATION_WORDS[i];
+    }
+    return "";
+  }
   function cardNamesSig(r){ return JSON.stringify(cardPeople(r).map(function(p){ return p.name; })); }
   function cardNamesOk(r){ return !!r.cardNamesOk && r.cardNamesOk === cardNamesSig(r); }
 
@@ -1661,7 +1677,9 @@ table.honors .step{
         : 'Before the cards are made, check that every name is spelled exactly right. A misspelled name on a card is remembered.') + '</div>' +
       ps.map(function(p){
         return '<div class="nc-row"><div class="nc-name" dir="auto">' + esc(p.name) + '</div>' +
-          '<div class="nc-hon">' + esc(p.honors.map(function(x){ return x.en + (x.sub ? " — " + x.sub : ""); }).join(" · ")) + '</div></div>';
+          '<div class="nc-hon">' + esc(p.honors.map(function(x){ return x.en + (x.sub ? " — " + x.sub : ""); }).join(" · ")) + '</div>' +
+          (relationWord(p.name) ? '<div class="nc-rel">The card is addressed to this person, so it reads best with their own name, not “' +
+            esc(relationWord(p.name)) + '” (for example R’ Moshe Weiss).</div>' : '') + '</div>';
       }).join("") +
       (ok ? '' : '<div class="actions" style="margin-top:12px; align-items:center">' +
         '<button class="btn small" ' + (fam ? 'id="cardsOk"' : 'data-act="cardok"') + '>The names are spelled right</button>' +
