@@ -1316,12 +1316,19 @@ table.honors .step{
     {g:"other",   l:"Everyone else who helps (Sandek m'umad, Zimun, Harachaman...)"}
   ];
   var CARD_QUOTES = {
-    kvatter: {t:"כל מצוה שקבלו עליהם בשמחה, כגון מילה, עדיין עושין אותה בשמחה", s:"שבת קל ע״א"},
-    kisei:   {t:"חייך, אין ישראל עושין ברית מילה עד שאתה רואה בעיניך", s:"פרקי דרבי אליעזר פרק כט"},
-    sandek:  {t:"הסנדק כמקטיר קטורת", s:"רמ״א יו״ד סי׳ רסה סעיף יא"},
-    brachos: {t:"גדולה מילה, שאלמלא היא לא ברא הקב״ה את עולמו", s:"נדרים לא ע״ב"},
-    naming:  {t:"מנין ששמא גרים? דאמר קרא: אשר שם שמות בארץ", s:"ברכות ז ע״ב"},
-    other:   {t:"גדול המעשה יותר מן העושה", s:"בבא בתרא ט ע״א"}
+    // e, se: what it means and where it is from, for English cards.
+    kvatter: {t:"כל מצוה שקבלו עליהם בשמחה, כגון מילה, עדיין עושין אותה בשמחה", s:"שבת קל ע״א",
+              e:"Every mitzvah they accepted with joy, such as milah, they still do with joy.", se:"Shabbos 130a"},
+    kisei:   {t:"חייך, אין ישראל עושין ברית מילה עד שאתה רואה בעיניך", s:"פרקי דרבי אליעזר פרק כט",
+              e:"I swear, Israel will make no bris milah unless you see it with your own eyes.", se:"Pirkei d’Rabbi Eliezer, ch. 29"},
+    sandek:  {t:"הסנדק כמקטיר קטורת", s:"רמ״א יו״ד סי׳ רסה סעיף יא",
+              e:"The sandek is like one who offers the ketores.", se:"Rema, Yoreh De’ah 265:11"},
+    brachos: {t:"גדולה מילה, שאלמלא היא לא ברא הקב״ה את עולמו", s:"נדרים לא ע״ב",
+              e:"Great is milah: were it not for it, Hashem would not have created His world.", se:"Nedarim 31b"},
+    naming:  {t:"מנין ששמא גרים? דאמר קרא: אשר שם שמות בארץ", s:"ברכות ז ע״ב",
+              e:"A name has an effect, as it says: “Who has set names in the land.”", se:"Berachos 7b"},
+    other:   {t:"גדול המעשה יותר מן העושה", s:"בבא בתרא ט ע״א",
+              e:"The one who brings about a mitzvah is greater than the one who does it.", se:"Bava Basra 9a"}
   };
   var CARD_QGROUP = {kvatterin:"kvatter", kvatter:"kvatter", kisei:"kisei", kisei_av:"kisei",
     sandek:"sandek", sandek_am:"other", amidah:"other", asher:"brachos", krias:"naming"};
@@ -1330,13 +1337,16 @@ table.honors .step{
     var q = {};
     QUOTE_GROUPS.forEach(function(x){
       var t = String(profile["q_" + x.g] || "").trim();
-      if (t){ q["q_" + x.g] = t; q["qs_" + x.g] = String(profile["qs_" + x.g] || "").trim(); }
+      if (t){
+        q["q_" + x.g] = t; q["qs_" + x.g] = String(profile["qs_" + x.g] || "").trim();
+        var e = String(profile["qe_" + x.g] || "").trim(); if (e) q["qe_" + x.g] = e;
+      }
     });
     return q;
   }
   function quoteFor(r, g){
     var c = r.cardQuotes || {};
-    if (c["q_" + g]) return {t:c["q_" + g], s:c["qs_" + g] || ""};
+    if (c["q_" + g]) return {t:c["q_" + g], s:c["qs_" + g] || "", e:c["qe_" + g] || ""};
     return CARD_QUOTES[g] || CARD_QUOTES.other;
   }
 
@@ -1411,7 +1421,15 @@ table.honors .step{
     var dateEn = dt ? dt.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric", year:"numeric", timeZone:"UTC"}) : "";
     var place = String(r.cardPlace || r.place || "").trim(), time = String(r.brisTime || "").trim();
     var B = [], b2, b3, b4;
-    var quote = q ? [{t:q.t, he:1, s:17, c:"mut", wrap:1}].concat(q.s ? [{t:q.s, he:1, s:12, c:"mut", gap:3}] : []) : null;
+    // The line from the sefarim sits at the foot of the card, under the parents' names:
+    // in quotation marks, with what it means (English cards) and where it is from.
+    var quote = null;
+    if (q){
+      quote = [{t:"\u201D" + q.t.replace(/^["\u201C\u201D\u05F4]+|["\u201C\u201D\u05F4]+$/g, "") + "\u201C", he:1, s:16, c:"mut", wrap:1}];
+      if (!he && q.e) quote.push({t:q.e, s:14, it:1, c:"mut", wrap:1, gap:5});
+      var src = (!he && q.e && q.se) ? q.se : q.s;
+      if (src) quote.push({t:"\u2014 " + src, he:isHeb(src) ? 1 : 0, s:12, c:"mut", ls:.03, gap:5});
+    }
     if (!he){
       B.push([{t:"בשעה טובה", he:1, s:20, c:"acc", ls:.02}, {t:p.name, s:32, w:500, wrap:1, gap:24}]);
       b2 = [{t:"YOU HAVE BEEN HONORED TO BE", s:14, ls:.17, c:"mut"},
@@ -1422,7 +1440,6 @@ table.honors .step{
       if (!adult && r.cardNaming === "name" && r.childEnglish) b2.push({t:r.childEnglish, s:21, w:500, gap:4});
       if (!adult && r.cardNaming === "line") b2.push({blank:214, gap:2});
       B.push(b2);
-      if (quote) B.push(quote);
       b3 = [];
       if (dateEn) b3.push({t:dateEn, s:17});
       if (dt) b3.push({t:hebDateEn(r.brisDate), s:16, c:"mut", gap:4});
@@ -1434,6 +1451,7 @@ table.honors .step{
       if (from) b4.push({t:from, s:16, ls:.09, gap:10});
       if (r.cardShowMohel && r.mohel) b4.push({t:"Mohel: " + r.mohel, s:13, c:"mut", gap:6});
       B.push(b4);
+      if (quote) B.push(quote);
     } else {
       var days = ["יום ראשון","יום שני","יום שלישי","יום רביעי","יום חמישי","יום שישי","שבת קודש"];
       B.push([{t:"בשעה טובה ומוצלחת", he:1, s:20, c:"acc"}, {t:p.name, he:1, s:30, w:500, wrap:1, gap:22}]);
@@ -1445,7 +1463,6 @@ table.honors .step{
       if (!adult && r.cardNaming === "name" && r.childHebrew) b2.push({t:r.childHebrew, he:1, s:21, w:500, gap:4});
       if (!adult && r.cardNaming === "line") b2.push({blank:214, gap:2});
       B.push(b2);
-      if (quote) B.push(quote);
       b3 = [];
       if (dt) b3.push({t:days[dt.getUTCDay()] + " " + (r.hebrewDate || hebDate(r.brisDate)), he:1, s:18});
       if (dateEn) b3.push({t:dateEn.replace(/^[^,]+, /, ""), s:14, c:"mut", gap:4});
@@ -1457,6 +1474,7 @@ table.honors .step{
       if (fromH) b4.push({t:fromH, he:1, s:18, gap:10});
       if (r.cardShowMohel && (r.mohelHebrew || r.mohel)) b4.push({t:"המוהל: " + (r.mohelHebrew || r.mohel), he:1, s:14, c:"mut", gap:6});
       B.push(b4);
+      if (quote) B.push(quote);
     }
     return B;
   }
@@ -2015,7 +2033,9 @@ table.honors .step{
           '<div class="field"><label for="p_q_' + x.g + '">' + esc(x.l) + '</label>' +
           '<input id="p_q_' + x.g + '" data-p="q_' + x.g + '" dir="rtl" placeholder="' + esc(CARD_QUOTES[x.g].t) + '" value="' + esc(profile["q_" + x.g] || "") + '"></div>' +
           '<div class="field"><label for="p_qs_' + x.g + '">From</label>' +
-          '<input id="p_qs_' + x.g + '" data-p="qs_' + x.g + '" dir="rtl" placeholder="' + esc(CARD_QUOTES[x.g].s) + '" value="' + esc(profile["qs_" + x.g] || "") + '"></div></div>';
+          '<input id="p_qs_' + x.g + '" data-p="qs_' + x.g + '" dir="rtl" placeholder="' + esc(CARD_QUOTES[x.g].s) + '" value="' + esc(profile["qs_" + x.g] || "") + '"></div>' +
+          '<div class="field" style="grid-column:1 / -1"><label for="p_qe_' + x.g + '">What it means, in English (on English cards, only with your own line)</label>' +
+          '<input id="p_qe_' + x.g + '" data-p="qe_' + x.g + '" placeholder="' + esc(CARD_QUOTES[x.g].e) + '" value="' + esc(profile["qe_" + x.g] || "") + '"></div></div>';
       }).join("") +
       '<div class="actions"><button class="btn" id="saveProfile">Save my details</button></div>' +
       '</div></div></div>';
