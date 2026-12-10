@@ -939,7 +939,7 @@ table.honors .step{
         field("motherHebrew","Mother — Hebrew name", r.motherHebrew) +
         field("dob","Date of birth", r.dob, "date") +
         field("brisDate","Date of the bris", r.brisDate, "date") +
-        field("hebrewDob","Hebrew date of birth (after sunset: the next day)", r.hebrewDob) +
+        field("hebrewDob","Hebrew date of birth (as printed)", r.hebrewDob) +
         field("hebrewDate","Hebrew date of the bris (as printed)", r.hebrewDate) +
         field("mohel","Mohel", r.mohel) +
         field("mohelHebrew","Mohel — Hebrew name (for the certificate)", r.mohelHebrew) +
@@ -949,6 +949,8 @@ table.honors .step{
         field("familyEmail","Family email", r.familyEmail, "email") +
       '</div>' +
       '<div style="display:grid; gap:8px; margin-bottom:13px">' +
+        '<label class="check"><input type="checkbox" data-check="bornAtNight"' + (r.bornAtNight ? ' checked' : '') + '>' +
+          '<span>Born at night (after sunset). The Hebrew date of birth is the next day.</span></label>' +
         '<label class="check"><input type="checkbox" data-check="hebrewMotherOnly"' + (r.hebrewMotherOnly ? ' checked' : '') + '>' +
           '<span>Father’s name in English only. The Hebrew says “בן” and the mother’s name.</span></label>' +
         '<label class="check"><input type="checkbox" data-check="namedAfterSmall"' + (r.namedAfterSmall ? ' checked' : '') + '>' +
@@ -1545,7 +1547,8 @@ table.honors .step{
     {g:"Child",    k:"childHebrew", l:"Hebrew name", s:1},
     {g:"Child",    k:"dob",         l:"Date of birth", t:"date", s:1},
     {g:"Child",    k:"birthTime",   l:"Time of birth", t:"time", baby:1},
-    {g:"Child",    k:"hebrewDob",   l:"Hebrew date of birth (after sunset: the next day)", s:1},
+    {g:"Child",    k:"hebrewDob",   l:"Hebrew date of birth", s:1},
+    {g:"Child",    k:"bornAtNight", l:"Born at night (after sunset). The Hebrew date of birth is the next day.", t:"check", s:1},
     {g:"Child",    k:"bornAt",      l:"Born at (weeks, how he was born)", baby:1},
     {g:"Child",    k:"birthWeight", l:"Birth weight", baby:1},
     {g:"Child",    k:"weightBefore",l:"Weight before the bris (and date)", baby:1},
@@ -1672,7 +1675,7 @@ table.honors .step{
     }
     for (var hk0 in HEB_OF){
       if (pkGet(row, hk0) && !pkGet(row, HEB_OF[hk0])){
-        var c0 = hebDate(pkGet(row, hk0)); if (c0) pkSet(row, HEB_OF[hk0], c0);
+        var c0 = calcHeb(hk0, function(x){ return pkGet(row, x); }); if (c0) pkSet(row, HEB_OF[hk0], c0);
       }
     }
     var baby = pkKind(row) === "infant";
@@ -1693,9 +1696,9 @@ table.honors .step{
       var fs = PK_FIELDS.filter(function(f){ return f.g === g && (baby || !f.baby); });
       var title = g === "Child" ? (baby ? "The baby" : "Him") : g;
       h += '<div class="section"><h3>' + esc(title) + '</h3><div class="grid2">' +
-        fs.filter(function(f){ return f.t !== "area" && f.t !== "url"; }).map(function(f){ return pkField(row, f); }).join("") +
+        fs.filter(function(f){ return f.t !== "area" && f.t !== "url" && f.t !== "check"; }).map(function(f){ return pkField(row, f); }).join("") +
         '</div>' +
-        fs.filter(function(f){ return f.t === "area" || f.t === "url"; }).map(function(f){ return pkField(row, f); }).join("") +
+        fs.filter(function(f){ return f.t === "area" || f.t === "url" || f.t === "check"; }).map(function(f){ return pkField(row, f); }).join("") +
         (g === "Consent" && /^https?:\/\//i.test(pkGet(row,"consentLink"))
           ? '<p><a href="' + esc(pkGet(row,"consentLink")) + '" target="_blank" rel="noopener">Open the signed form</a></p>' : '') +
         '</div>';
@@ -1710,6 +1713,9 @@ table.honors .step{
 
   function pkField(row, f){
     var v = pkGet(row, f.k), id = "pk_" + f.k;
+    if (f.t === "check")
+      return '<label class="check" style="margin-bottom:13px"><input type="checkbox" id="' + id + '" data-pkf="' + f.k + '"' +
+        (v ? ' checked' : '') + '><span>' + esc(f.l) + '</span></label>';
     var input = f.t === "area"
       ? '<textarea id="' + id + '" data-pkf="' + f.k + '" rows="3" dir="auto">' + esc(v) + '</textarea>'
       : '<input id="' + id + '" data-pkf="' + f.k + '" dir="auto" type="' + (f.t || "text") + '"' + dateLimits(f.t) + ' value="' + esc(v) + '">';
@@ -1733,7 +1739,7 @@ table.honors .step{
     var q = function(v){ return '"' + String(v == null ? "" : v).replace(/"/g,'""') + '"'; };
     var cols = [["no","No."],["brisDate","Date of the bris"],["hebrewDate","Hebrew date"],["kind","Kind"]]
       .concat(PK_FIELDS.filter(function(f){ return ["brisDate","hebrewDate"].indexOf(f.k) === -1; })
-        .map(function(f){ return [f.k, f.l]; }))
+        .map(function(f){ return [f.k, f.k === "bornAtNight" ? "Born at night" : f.l]; }))
       .concat([["code","Family code"]]);
     var lines = [cols.map(function(c){ return q(c[1]); }).join(",")];
     pkRows().filter(function(row){ return pkYear === "all" || pkGet(row,"brisDate").slice(0,4) === pkYear; })
@@ -1742,6 +1748,7 @@ table.honors .step{
           if (c[0] === "no") return q(row.no);
           if (c[0] === "kind") return q(kindLabel({kind:pkKind(row)}));
           if (c[0] === "code") return q(row.bris ? row.bris.code : "");
+          if (c[0] === "bornAtNight") return q(pkGet(row, "bornAtNight") ? "Yes" : "");
           return q(pkGet(row, c[0]));
         }).join(","));
       });
@@ -1792,10 +1799,12 @@ table.honors .step{
     var row = pkCurrent(); if (!row) return;
     var k = el.getAttribute("data-pkf");
     if (!dateYearOk(el)) return;
-    var oldVal = pkGet(row, k);
-    pkSet(row, k, el.value.trim());
-    if (HEB_OF[k]){
-      var hk = HEB_OF[k], nh = hebFollow(oldVal, el.value.trim(), pkGet(row, hk));
+    var getP = function(x){ return pkGet(row, x); };
+    var src = k === "bornAtNight" ? "dob" : k;
+    var oldCalc = HEB_OF[src] ? calcHeb(src, getP) : "";
+    pkSet(row, k, el.type === "checkbox" ? el.checked : el.value.trim());
+    if (HEB_OF[src]){
+      var hk = HEB_OF[src], nh = hebFollow(oldCalc, calcHeb(src, getP), pkGet(row, hk));
       if (nh){ pkSet(row, hk, nh); setBox("pk_" + hk, nh); }
     }
     // a new date can change the numbering, and a new kind changes the fields
@@ -1974,7 +1983,14 @@ table.honors .step{
     }
     if (e.target && e.target.hasAttribute("data-check")){
       var rc = byId(selectedId); if (!rc) return;
-      rc[e.target.getAttribute("data-check")] = e.target.checked;
+      var ck = e.target.getAttribute("data-check");
+      var getC = function(k){ return rc[k]; };
+      var oldDob = calcHeb("dob", getC);
+      rc[ck] = e.target.checked;
+      if (ck === "bornAtNight"){
+        var nd = hebFollow(oldDob, calcHeb("dob", getC), rc.hebrewDob);
+        if (nd) rc.hebrewDob = nd;
+      }
       persist(rc); render();
       return;
     }
@@ -1984,10 +2000,11 @@ table.honors .step{
     var r = byId(selectedId); if (!r) return;
     var fk = el.getAttribute("data-field");
     if (!dateYearOk(el)) return;
-    var oldVal = r[fk];
+    var getR = function(k){ return r[k]; };
+    var oldCalc = HEB_OF[fk] ? calcHeb(fk, getR) : "";
     r[fk] = el.value;
     if (HEB_OF[fk]){
-      var hk = HEB_OF[fk], nh = hebFollow(oldVal, r[fk], r[hk]);
+      var hk = HEB_OF[fk], nh = hebFollow(oldCalc, calcHeb(fk, getR), r[hk]);
       if (nh){ r[hk] = nh; setBox("f_" + hk, nh); }
     }
     if (fk === "brisDate"){ persist(r); keepFocus(render); return; }
@@ -2038,20 +2055,27 @@ table.honors .step{
       return hebNum(+d.day) + " " + month + " " + hebNum(+d.year % 1000);
     } catch (e) { return ""; }
   }
-  // Fill a Hebrew date from its English date when it is empty, or still the one
-  // worked out from the old English date (so a hand correction is never overwritten).
+  // The Hebrew date for an English date field; a birth at night (after sunset)
+  // is already the next Hebrew day. get(k) reads the record.
   var HEB_OF = { brisDate: "hebrewDate", dob: "hebrewDob" };
-  function hebFollow(oldIso, newIso, curHeb){
-    var calc = hebDate(newIso);
-    if (!calc) return null;
-    if (!curHeb || curHeb === hebDate(oldIso)) return calc === curHeb ? null : calc;
-    return null;
+  function calcHeb(k, get){
+    var iso = get(k);
+    if (!iso) return "";
+    if (k === "dob" && get("bornAtNight")) iso = addDays(iso, 1);
+    return hebDate(iso);
+  }
+  // Call before and after a change to an English date or the night box.
+  // The Hebrew date follows when it is empty or still the worked-out one, so a
+  // hand correction is never overwritten. Returns the new value, or null.
+  function hebFollow(oldCalc, newCalc, curHeb){
+    if (!newCalc || newCalc === curHeb) return null;
+    return (!curHeb || curHeb === oldCalc) ? newCalc : null;
   }
   // For a bris record: fill any empty Hebrew date it can. True if it changed.
   function fillHebrew(r){
-    var changed = false;
+    var changed = false, get = function(k){ return r[k]; };
     for (var k in HEB_OF){
-      if (r[k] && !r[HEB_OF[k]]){ var c = hebDate(r[k]); if (c){ r[HEB_OF[k]] = c; changed = true; } }
+      if (r[k] && !r[HEB_OF[k]]){ var c = calcHeb(k, get); if (c){ r[HEB_OF[k]] = c; changed = true; } }
     }
     return changed;
   }
