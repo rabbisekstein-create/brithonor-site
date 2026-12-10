@@ -210,6 +210,10 @@ table.honors .step{
   display:inline-block; min-width:118px; border-bottom:1px dotted var(--line-strong);
   vertical-align:baseline;
 }
+.cert .en-title{text-align:center; font-family:var(--display); font-size:16px; color:var(--gold); letter-spacing:.06em; margin-top:3px}
+.cert .en-body{margin:18px auto 0; max-width:560px; text-align:center; font-family:var(--display); font-size:16.5px; line-height:1.65; color:var(--ink)}
+.cert .en-name{display:block; font-size:25px; font-weight:700; margin-bottom:5px}
+.cert .lines .small{font-size:11px; color:var(--faint); margin-top:1px}
 .cert .lines{
   margin-top:16px; display:grid; gap:5px; font-size:14.5px;
   font-family:var(--ui); text-align:center; color:var(--muted);
@@ -230,7 +234,7 @@ table.honors .step{
   margin-top:22px; display:flex; justify-content:space-between; align-items:flex-end;
   gap:18px; font-family:var(--ui); font-size:12.5px; color:var(--muted); flex-wrap:wrap;
 }
-.cert .sigline{border-top:1px solid var(--line-strong); padding-top:5px; min-width:180px}
+.cert .sigline{border-top:1px solid var(--line-strong); padding-top:5px; min-width:220px; margin-top:34px; text-align:center}
 .cert .sigline strong{display:block; font-size:14px; color:var(--ink)}
 
 /* ---------- forms ---------- */
@@ -331,10 +335,23 @@ table.honors .step{
   #printArea .pk-print th{text-align:left; font-size:8pt; text-transform:uppercase; letter-spacing:.06em; color:#6E6569; border-bottom:1px solid #8C6D33; padding:4px 6px}
   #printArea .pk-print td{border-bottom:1px solid #E3DEDE; padding:5px 6px; vertical-align:top}
   #printArea .pk-print tr{break-inside:avoid}
+  /* A certificate prints sideways and fills the page, like a framed certificate. */
+  @page cert{size:letter landscape; margin:.35in}
+  #printArea .certwrap{page:cert; overflow:visible}
   #printArea .cert{
     --surface:#FFFFFF; --ink:#1A171B; --muted:#6E6569; --line-strong:#CFC7C8; --gold:#8C6D33;
     min-width:0; background:#fff; color:#1A171B;
+    height:7.75in; padding:.45in .9in .4in;
+    display:flex; flex-direction:column; justify-content:center;
+    border-width:2px; break-inside:avoid;
   }
+  #printArea .cert::after{inset:9px}
+  #printArea .cert .heb-title{font-size:34px; margin-top:0}
+  #printArea .cert .en-title{font-size:19px}
+  #printArea .cert .cert-body{font-size:21px; line-height:1.85; margin-top:14px}
+  #printArea .cert .en-body{max-width:8.4in; font-size:17px; margin-top:12px}
+  #printArea .cert .en-name{font-size:28px}
+  #printArea .cert .rule{margin:14px 0}
 }
 @media (prefers-reduced-motion:reduce){ *{animation:none !important; transition:none !important} }
 </style>
@@ -597,7 +614,13 @@ table.honors .step{
   function certLabel(r){ return (r && r.certNo) ? "No. " + r.certNo : ""; }
 
   function renderTemplate(r, body){
-    return String(body || "").split(/(\{[^}]*\})/).map(function(part){
+    body = String(body || "");
+    // When the father is not Jewish, the Hebrew names the child after his mother
+    // alone: "בן {אבי} ו{אם}" becomes "בן {אם}". His legal name stays in English.
+    if (r && r.hebrewMotherOnly){
+      body = body.replace(/\{\s*(אבי|father)\s*\}\s*ו?\s*(?=\{\s*(אם|mother)\s*\})/g, "");
+    }
+    return body.split(/(\{[^}]*\})/).map(function(part){
       var m = /^\{([^}]*)\}$/.exec(part);
       if (!m) return esc(part).replace(/\n/g, "<br>");
       var fn = TOKENS[m[1].trim()];
@@ -826,18 +849,37 @@ table.honors .step{
     return v ? '<b>' + esc(v) + '</b>' : '<span class="slot"></span>';
   }
 
+  function fmtDateLong(iso){
+    var p = String(iso || "").split("-");
+    if (p.length !== 3) return "";
+    var M = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+    return M[Number(p[1])-1] + " " + Number(p[2]) + ", " + p[0];
+  }
+
+  // The certificate in plain English, under the Hebrew. A keepsake's wording:
+  // it records the bris, and claims nothing official.
+  function englishText(r){
+    var parents = [r.father, r.mother].filter(Boolean).join(" and ");
+    var bits = [];
+    if (parents) bits.push("son of " + esc(parents));
+    if (r.dob) bits.push("born " + fmtDateLong(r.dob));
+    var s = bits.length ? bits.join(", ") + ", " : "";
+    s += "entered the Covenant of Abraham with his bris milah" +
+      (r.brisDate ? " on " + fmtDateLong(r.brisDate) : "") +
+      ((r.mohel) ? ", performed by " + esc(r.mohel) + ", mohel" : "") + ".";
+    return '<div class="en-body"><span class="en-name">' +
+      (r.childEnglish ? esc(r.childEnglish) : '<span class="slot"></span>') + '</span>' +
+      s.charAt(0).toUpperCase() + s.slice(1) + '</div>';
+  }
+
   function certificate(r){
     var given = honorsFor(r).filter(function(h){ return honoreeOf(r, h); });
     return '<div class="certwrap"><div class="cert">' +
-      '<div class="eyebrow">Certificate of Bris Milah</div>' +
       '<div class="heb-title" dir="auto">' + esc(templateFor(r).title || "") + '</div>' +
+      '<div class="en-title">Certificate of Bris Milah</div>' +
       '<p class="cert-body" dir="auto">' + renderTemplate(r, templateFor(r).body) + '</p>' +
-      '<div class="lines">' +
-        '<div>' + esc(r.childEnglish || "") + '</div>' +
-        '<div>Son of ' + esc(r.father || "—") + ' and ' + esc(r.mother || "—") + '</div>' +
-        '<div>Born ' + fmtDate(r.dob) + ' &nbsp;·&nbsp; Bris ' + fmtDate(r.brisDate) + '</div>' +
-        (r.namedAfter ? '<div>Named after ' + esc(r.namedAfter) + '</div>' : '') +
-      '</div>' +
+      englishText(r) +
+      (r.namedAfter ? '<div class="lines"><div' + (r.namedAfterSmall ? ' class="small"' : '') + '>Named after ' + esc(r.namedAfter) + '</div></div>' : '') +
       '<div class="rule"></div>' +
       (r.place ? '<div class="cert-place" dir="auto">' + esc(r.place) + '</div>' : '') +
       (given.length
@@ -845,6 +887,8 @@ table.honors .step{
             return '<div><span dir="auto">' + esc(h.label) + '</span><span dir="auto">' + esc(honoreeOf(r, h)) + '</span></div>';
           }).join("") + '</div>'
         : '<div class="lines"><div>Honors appear here once the family fills in the form.</div></div>') +
+      // A line to sign by hand, with the mohel's name in English under it.
+      (r.mohel ? '<div class="sign"><div></div><div class="sigline"><strong>' + esc(r.mohel) + '</strong>Mohel</div></div>' : '') +
       (certLabel(r) ? '<div class="cert-no">' + esc(certLabel(r)) + '</div>' : '') +
       '</div></div>';
   }
@@ -899,8 +943,15 @@ table.honors .step{
         field("mohel","Mohel", r.mohel) +
         field("mohelHebrew","Mohel — Hebrew name (for the certificate)", r.mohelHebrew) +
         field("place","Where the bris took place (as printed)", r.place) +
+        field("namedAfter","Named after (optional)", r.namedAfter) +
         field("familyPhone","Family phone (for WhatsApp)", r.familyPhone, "tel") +
         field("familyEmail","Family email", r.familyEmail, "email") +
+      '</div>' +
+      '<div style="display:grid; gap:8px; margin-bottom:13px">' +
+        '<label class="check"><input type="checkbox" data-check="hebrewMotherOnly"' + (r.hebrewMotherOnly ? ' checked' : '') + '>' +
+          '<span>Father’s name in English only. The Hebrew says “בן” and the mother’s name.</span></label>' +
+        '<label class="check"><input type="checkbox" data-check="namedAfterSmall"' + (r.namedAfterSmall ? ' checked' : '') + '>' +
+          '<span>Show “Named after” as a small line on the certificate</span></label>' +
       '</div>' +
       (r.brisDate && r.brisDate <= todayISO()
         ? '<div class="actions"><button class="btn ghost small" data-act="openpinkes">Open in the pinkes</button>' +
@@ -1905,6 +1956,12 @@ table.honors .step{
     if (e.target && e.target.id === "tplSel"){
       var rr = byId(selectedId);
       if (rr){ rr.templateId = e.target.value; persist(rr); render(); }
+      return;
+    }
+    if (e.target && e.target.hasAttribute("data-check")){
+      var rc = byId(selectedId); if (!rc) return;
+      rc[e.target.getAttribute("data-check")] = e.target.checked;
+      persist(rc); render();
       return;
     }
     var el = e.target.closest("[data-field]");
