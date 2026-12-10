@@ -925,6 +925,7 @@ table.honors .step{
           (isAdult(r) ? ' For an adult, send it only if he is celebrating with guests.' : '') + '</div>') +
       '</div></div>';
 
+    if (fillHebrew(r)) persist(r);
     h += '<div class="section"><h3>Bris details</h3>' +
       '<div class="field"><label for="f_kind">Kind of bris</label><select id="f_kind" data-field="kind">' +
         KINDS.map(function(k){ return '<option value="' + k.v + '"' + (kindOf(r) === k.v ? ' selected' : '') + '>' + esc(k.l) + '</option>'; }).join("") +
@@ -938,7 +939,7 @@ table.honors .step{
         field("motherHebrew","Mother — Hebrew name", r.motherHebrew) +
         field("dob","Date of birth", r.dob, "date") +
         field("brisDate","Date of the bris", r.brisDate, "date") +
-        field("hebrewDob","Hebrew date of birth (as printed)", r.hebrewDob) +
+        field("hebrewDob","Hebrew date of birth (after sunset: the next day)", r.hebrewDob) +
         field("hebrewDate","Hebrew date of the bris (as printed)", r.hebrewDate) +
         field("mohel","Mohel", r.mohel) +
         field("mohelHebrew","Mohel — Hebrew name (for the certificate)", r.mohelHebrew) +
@@ -1224,7 +1225,7 @@ table.honors .step{
   function field(name, label, value, type){
     return '<div class="field"><label for="f_' + name + '">' + esc(label) + '</label>' +
       '<input id="f_' + name + '" data-field="' + name + '" type="' + (type||"text") +
-      '" value="' + esc(value||"") + '"></div>';
+      '"' + dateLimits(type) + ' value="' + esc(value||"") + '"></div>';
   }
 
   /* ---------- family form ---------- */
@@ -1490,7 +1491,7 @@ table.honors .step{
   function ffield(name, label, value, type){
     return '<div class="field"><label for="ff_' + name + '">' + esc(label) + '</label>' +
       '<input id="ff_' + name + '" data-field="' + name + '" type="' + (type||"text") +
-      '" value="' + esc(value||"") + '"></div>';
+      '"' + dateLimits(type) + ' value="' + esc(value||"") + '"></div>';
   }
 
   /* ---------- mohel profile ---------- */
@@ -1544,7 +1545,7 @@ table.honors .step{
     {g:"Child",    k:"childHebrew", l:"Hebrew name", s:1},
     {g:"Child",    k:"dob",         l:"Date of birth", t:"date", s:1},
     {g:"Child",    k:"birthTime",   l:"Time of birth", t:"time", baby:1},
-    {g:"Child",    k:"hebrewDob",   l:"Hebrew date of birth", s:1},
+    {g:"Child",    k:"hebrewDob",   l:"Hebrew date of birth (after sunset: the next day)", s:1},
     {g:"Child",    k:"bornAt",      l:"Born at (weeks, how he was born)", baby:1},
     {g:"Child",    k:"birthWeight", l:"Birth weight", baby:1},
     {g:"Child",    k:"weightBefore",l:"Weight before the bris (and date)", baby:1},
@@ -1669,6 +1670,11 @@ table.honors .step{
         '<br><span class="hint">Only you can see the pinkes. Families never see it.</span></div>';
       return;
     }
+    for (var hk0 in HEB_OF){
+      if (pkGet(row, hk0) && !pkGet(row, HEB_OF[hk0])){
+        var c0 = hebDate(pkGet(row, hk0)); if (c0) pkSet(row, HEB_OF[hk0], c0);
+      }
+    }
     var baby = pkKind(row) === "infant";
     var h = '<div class="detail-head"><div class="detail-title" dir="auto">' + esc(pkName(row)) +
       (pkGet(row,"childHebrew") && pkGet(row,"childEnglish") ? '<span class="heb">' + esc(pkGet(row,"childHebrew")) + '</span>' : '') +
@@ -1706,7 +1712,7 @@ table.honors .step{
     var v = pkGet(row, f.k), id = "pk_" + f.k;
     var input = f.t === "area"
       ? '<textarea id="' + id + '" data-pkf="' + f.k + '" rows="3" dir="auto">' + esc(v) + '</textarea>'
-      : '<input id="' + id + '" data-pkf="' + f.k + '" dir="auto" type="' + (f.t || "text") + '" value="' + esc(v) + '">';
+      : '<input id="' + id + '" data-pkf="' + f.k + '" dir="auto" type="' + (f.t || "text") + '"' + dateLimits(f.t) + ' value="' + esc(v) + '">';
     return '<div class="field"><label for="' + id + '">' + esc(f.l) + '</label>' + input + '</div>';
   }
 
@@ -1782,13 +1788,21 @@ table.honors .step{
   $("pkPrint").addEventListener("click", printPinkes);
   $("pkDetail").addEventListener("change", function(e){
     var el = e.target.closest("[data-pkf]"); if (!el) return;
+    if (dateStillTyping(el)) return;       // saved when he leaves the box
     var row = pkCurrent(); if (!row) return;
     var k = el.getAttribute("data-pkf");
+    if (!dateYearOk(el)) return;
+    var oldVal = pkGet(row, k);
     pkSet(row, k, el.value.trim());
+    if (HEB_OF[k]){
+      var hk = HEB_OF[k], nh = hebFollow(oldVal, el.value.trim(), pkGet(row, hk));
+      if (nh){ pkSet(row, hk, nh); setBox("pk_" + hk, nh); }
+    }
     // a new date can change the numbering, and a new kind changes the fields
-    if (k === "brisDate" || k === "kind" || k === "consentLink") { renderPinkes(); return; }
+    if (k === "brisDate" || k === "kind" || k === "consentLink") { keepFocus(renderPinkes); return; }
     renderPkList();
   });
+  saveDatesOnLeave($("pkDetail"));
   $("pkDetail").addEventListener("click", function(e){
     var b = e.target.closest("[data-pkact]"); if (!b) return;
     var row = pkCurrent(); if (!row) return;
@@ -1966,10 +1980,17 @@ table.honors .step{
     }
     var el = e.target.closest("[data-field]");
     if (!el) return;
+    if (dateStillTyping(el)) return;       // saved when he leaves the box
     var r = byId(selectedId); if (!r) return;
     var fk = el.getAttribute("data-field");
+    if (!dateYearOk(el)) return;
+    var oldVal = r[fk];
     r[fk] = el.value;
-    if (fk === "brisDate"){ persist(r); render(); return; }
+    if (HEB_OF[fk]){
+      var hk = HEB_OF[fk], nh = hebFollow(oldVal, r[fk], r[hk]);
+      if (nh){ r[hk] = nh; setBox("f_" + hk, nh); }
+    }
+    if (fk === "brisDate"){ persist(r); keepFocus(render); return; }
     if (fk === "kind"){
       // switch the certificate wording along with the kind, unless a custom one was picked
       if (r.templateId === "std" || r.templateId === "adult") r.templateId = (el.value === "infant") ? "std" : "adult";
@@ -1981,6 +2002,90 @@ table.honors .step{
     var ss = $("sendSection");
     if (ss) ss.innerHTML = '<h3>Send the certificate</h3>' + sendSection(r);
   });
+
+  saveDatesOnLeave($("detail"));
+
+  // Date boxes: while the year is being typed, every digit looks like a finished
+  // date (0002, 0020, 0202...). Saving and redrawing then would throw the typing
+  // away, so a date is saved only when he leaves the box (or picks from the calendar
+  // and moves on).
+  // ---- Hebrew dates, worked out from the English date ----
+  // "2026-12-08" -> "כ״ח כסלו תשפ״ז" (the way it is written on a certificate).
+  // A bris is in the daytime, so the date is exact. A birth after sunset belongs
+  // to the next Hebrew day; the mohel corrects that by hand (see the label).
+  function hebNum(n){
+    var H = [[400,"ת"],[300,"ש"],[200,"ר"],[100,"ק"],[90,"צ"],[80,"פ"],[70,"ע"],[60,"ס"],[50,"נ"],
+             [40,"מ"],[30,"ל"],[20,"כ"],[10,"י"],[9,"ט"],[8,"ח"],[7,"ז"],[6,"ו"],[5,"ה"],[4,"ד"],[3,"ג"],[2,"ב"],[1,"א"]];
+    var out = "";
+    while (n >= 400){ out += "ת"; n -= 400; }
+    if (n === 15) return mark(out + "טו");
+    if (n === 16) return mark(out + "טז");
+    var t = n % 100; if (t === 15 || t === 16){ n -= t; }
+    for (var i = 0; i < H.length; i++){ while (n >= H[i][0]){ out += H[i][1]; n -= H[i][0]; } }
+    if (t === 15) out += "טו"; else if (t === 16) out += "טז";
+    return mark(out);
+    function mark(x){ return x.length === 1 ? x + "׳" : x.slice(0, -1) + "״" + x.slice(-1); }
+  }
+  function hebDate(iso){
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || "")) return "";
+    var y = +iso.slice(0, 4); if (y < 1900 || y > 2100) return "";
+    try {
+      var parts = new Intl.DateTimeFormat("he-u-ca-hebrew", {day:"numeric", month:"long", year:"numeric", timeZone:"UTC"})
+        .formatToParts(new Date(iso + "T12:00:00Z"));
+      var d = {}; parts.forEach(function(x){ d[x.type] = x.value; });
+      var month = String(d.month || "").replace(/^חשוון$/, "חשון");
+      if (!d.day || !month || !d.year || isNaN(+d.day)) return "";
+      return hebNum(+d.day) + " " + month + " " + hebNum(+d.year % 1000);
+    } catch (e) { return ""; }
+  }
+  // Fill a Hebrew date from its English date when it is empty, or still the one
+  // worked out from the old English date (so a hand correction is never overwritten).
+  var HEB_OF = { brisDate: "hebrewDate", dob: "hebrewDob" };
+  function hebFollow(oldIso, newIso, curHeb){
+    var calc = hebDate(newIso);
+    if (!calc) return null;
+    if (!curHeb || curHeb === hebDate(oldIso)) return calc === curHeb ? null : calc;
+    return null;
+  }
+  // For a bris record: fill any empty Hebrew date it can. True if it changed.
+  function fillHebrew(r){
+    var changed = false;
+    for (var k in HEB_OF){
+      if (r[k] && !r[HEB_OF[k]]){ var c = hebDate(r[k]); if (c){ r[HEB_OF[k]] = c; changed = true; } }
+    }
+    return changed;
+  }
+  function setBox(id, v){ var n = document.getElementById(id); if (n){ n.value = v; n.defaultValue = v; } }
+
+  // Keeps a date box to a 4-digit year (otherwise it takes 6 digits).
+  function dateLimits(t){ return t === "date" ? ' min="1900-01-01" max="2100-12-31"' : ""; }
+  function dateStillTyping(el){
+    return el.type === "date" && document.activeElement === el;
+  }
+  function saveDatesOnLeave(container){
+    container.addEventListener("focusout", function(e){
+      var el = e.target;
+      if (!el || el.type !== "date" || el.value === el.defaultValue) return;
+      setTimeout(function(){ el.dispatchEvent(new Event("change", {bubbles: true})); }, 0);
+    });
+  }
+  function dateYearOk(el){
+    if (el.type !== "date" || !el.value) return true;
+    var ys = el.value.split("-")[0], y = +ys;
+    if (y >= 1900 && y <= 2100) return true;
+    toast("Check the year: " + ys);
+    el.value = el.defaultValue;
+    return false;
+  }
+  // Redraw, then put the cursor back where it was (e.g. after Tab out of a date).
+  function keepFocus(fn){
+    var a = document.activeElement, id = a && a.id;
+    fn();
+    if (id && document.activeElement !== a){
+      var n = document.getElementById(id);
+      if (n && n.focus) n.focus();
+    }
+  }
 
   // Enter should walk down the form, not sit there doing nothing.
   function enterMovesOn(container){
