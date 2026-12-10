@@ -172,6 +172,13 @@ table.honors tr:last-child td{border-bottom:0}
 table.honors .role{color:var(--muted); width:42%}
 table.honors .who{font-weight:500}
 table.honors .who.blank{color:var(--faint); font-weight:400; font-style:italic}
+table.honors td.fill{padding-top:5px; padding-bottom:5px}
+table.honors td.fill .pair{display:flex; gap:6px}
+table.honors td.fill input{
+  width:100%; min-width:0; padding:6px 9px; font-weight:500;
+  border:1px solid var(--line-strong); border-radius:6px; background:var(--surface);
+}
+table.honors td.fill input::placeholder{color:var(--faint); font-weight:400; font-style:italic}
 table.honors tr.grp td{
   padding:14px 0 5px; border-bottom:1px solid var(--line-strong);
   font-size:10.5px; text-transform:uppercase; letter-spacing:.11em;
@@ -757,7 +764,8 @@ table.honors .step{
 
   /* ---------- storage ---------- */
   function persist(rec){
-    if (!coll) { render(); return Promise.resolve(); }
+    // (offline) redraw after Tab has moved the cursor, like the database would
+    if (!coll) { setTimeout(function(){ keepFocus(render); }, 0); return Promise.resolve(); }
     var body = {}; for (var k in rec) if (k !== "id") body[k] = rec[k];
     if (user && !body.owner) body.owner = user.uid;
     return coll.doc(rec.id).set(body).catch(function(e){
@@ -826,18 +834,47 @@ table.honors .step{
     }).join("");
   }
 
-  function honorsTable(r){
+  // Combining keeps the name under the bracha (asher); splitting again puts it
+  // in both boxes, since the same person had both.
+  function combineHonors(hs, on){
+    hs = Object.assign({}, hs || {});
+    if (on){ if (!hs.asher && hs.krias) hs.asher = hs.krias; delete hs.krias; }
+    else if (hs.asher && !hs.krias) hs.krias = hs.asher;
+    return hs;
+  }
+  function honorCount(r){
+    var all = honorsFor(r);
+    var assigned = all.filter(function(x){ return honoreeOf(r, x); }).length;
+    return assigned + ' of ' + all.length + ' given out · ' + (all.length - assigned) + ' still available';
+  }
+  // attr: which data- attribute the boxes carry (workspace or pinkes).
+  function honorsTable(r, attr){
+    attr = attr || "data-honor";
     var body = GROUPS.map(function(g){
       var n = 0;
       if (!inGroupFor(r, g.key).length) return "";
-      return '<tr class="grp"><td colspan="2">' + esc(groupLabel(r, g)) + '</td></tr>' +
+      // Brachos and Krias haShem can go to one person: one kibud, one box.
+      var combine = g.key === "naming" && HONORS.some(function(x){ return x.key === "krias"; }) &&
+        (r.combineNaming || inGroupFor(r, "naming").some(function(x){ return x.key === "krias"; }))
+        ? '<tr><td colspan="2"><label class="check" style="margin:2px 0"><input type="checkbox" ' +
+            (attr === "data-honor" ? "data-combine" : "data-pkcombine") + (r.combineNaming ? " checked" : "") + '>' +
+            '<span>The same person says the brachos and the naming</span></label></td></tr>'
+        : '';
+      return '<tr class="grp"><td colspan="2">' + esc(groupLabel(r, g)) + '</td></tr>' + combine +
         inGroupFor(r, g.key).map(function(h){
           n++;
-          var who = honoreeOf(r, h);
+          // The mohel can fill these in himself, as well as the family on its form.
+          var boxes = fieldsOf(h).map(function(f){
+            var v = (r.honors && r.honors[f.key]) || "";
+            var ph = h.defaultTo === "mohel" ? ("the mohel" + (r.mohel ? " (" + r.mohel + ")" : ""))
+                   : fieldsOf(h).length > 1 ? f.label : "not yet assigned";
+            return '<input id="' + (attr === "data-honor" ? "h_" : "ph_") + esc(f.key) + '" ' + attr + '="' + esc(f.key) + '" dir="auto" value="' + esc(v) + '" placeholder="' + esc(ph) +
+              '" aria-label="' + esc(h.label + (fieldsOf(h).length > 1 ? " — " + f.label : "")) + '">';
+          });
           return '<tr><td class="role">' +
             (g.ordered && inGroupFor(r, g.key).length > 1 ? '<span class="step">' + n + '</span>' : '') +
-            '<span dir="auto">' + esc(h.label) + '</span></td><td class="who' + (who ? '' : ' blank') + '">' +
-            (who ? esc(who) : "not yet assigned") + '</td></tr>';
+            '<span dir="auto">' + esc(h.label) + '</span></td><td class="fill">' +
+            (boxes.length > 1 ? '<div class="pair">' + boxes.join("") + '</div>' : boxes[0]) + '</td></tr>';
         }).join("");
     }).join("");
     return '<table class="honors"><thead><tr><th class="role">Kibud</th>' +
@@ -962,14 +999,11 @@ table.honors .step{
         : '') +
       '</div>';
 
-    var all = honorsFor(r);
-    var assigned = all.filter(function(x){ return honoreeOf(r, x); }).length;
     h += '<div class="section"><h3>Kibudim</h3>' + honorsTable(r) +
       '<div class="actions" style="margin-top:13px; align-items:center">' +
         (dl ? '<button class="btn ghost small" data-act="dlpdf">Download PDF to print</button>' +
               '<button class="btn ghost small" data-act="dlhonors">Download as CSV</button>' : '') +
-        '<span class="hint">' + assigned + ' of ' + all.length + ' given out · ' +
-        (all.length - assigned) + ' still available</span>' +
+        '<span class="hint" id="honorCount">' + honorCount(r) + '</span>' +
       '</div></div>';
 
     h += '<div class="section"><h3>Certificate wording</h3>' + templateEditor(r) + '</div>';
@@ -1655,7 +1689,7 @@ table.honors .step{
         '<span class="meta"><span>No. ' + row.no + '</span><span>' + fmtDate(pkGet(row,"brisDate")) + '</span>' +
         (parents ? '<span>' + esc(parents) + '</span>' : '') +
         (pkKind(row) !== "infant" ? '<span class="chip draft">' + esc(kindLabel({kind:pkKind(row)})) + '</span>' : '') +
-        (pkGet(row,"consentDate") ? '' : '<span class="chip awaiting">No consent date</span>') +
+        (pkGet(row,"consentDate") || !row.bris ? '' : '<span class="chip awaiting">No consent date</span>') +
         '</span></button></li>';
     }).join("");
   }
@@ -1699,6 +1733,7 @@ table.honors .step{
         return f.g === g && (baby || !f.baby) && !(f.sched && !row.bris && !pkGet(row, f.k));
       });
       var title = g === "Child" ? (baby ? "The baby" : "Him") : g;
+      if (g === "Consent" && !row.bris) title += " (optional)";
       h += '<div class="section"><h3>' + esc(title) + '</h3><div class="grid2">' +
         fs.filter(function(f){ return f.t !== "area" && f.t !== "url" && f.t !== "check"; }).map(function(f){ return pkField(row, f); }).join("") +
         '</div>' +
@@ -1708,6 +1743,11 @@ table.honors .step{
         '</div>';
     });
 
+    // An earlier bris has no workspace record, so its kibudim are kept here.
+    if (!row.bris){
+      h += '<div class="section"><h3>Kibudim (optional)</h3>' +
+        honorsTable(pkHonorRec(row), "data-pkhonor") + '</div>';
+    }
     h += '<div class="section"><div class="actions">' +
       (row.bris ? '<button class="btn ghost small" data-pkact="open">Open in the workspace</button>'
                 : '<button class="btn ghost small" data-pkact="delete">Delete this entry</button>') +
@@ -1715,6 +1755,10 @@ table.honors .step{
     $("pkDetail").innerHTML = h;
   }
 
+  function pkHonorRec(row){
+    return { kind: pkKind(row), honors: pkGet(row, "honors") || {}, mohel: profile.name || "",
+             combineNaming: !!pkGet(row, "combineNaming") };
+  }
   function pkField(row, f){
     var v = pkGet(row, f.k), id = "pk_" + f.k;
     if (f.t === "check")
@@ -1798,6 +1842,21 @@ table.honors .step{
   });
   $("pkPrint").addEventListener("click", printPinkes);
   $("pkDetail").addEventListener("change", function(e){
+    if (e.target && e.target.hasAttribute("data-pkcombine")){
+      var cr = pkCurrent(); if (!cr) return;
+      pkSet(cr, "honors", combineHonors(pkGet(cr, "honors"), e.target.checked));
+      pkSet(cr, "combineNaming", e.target.checked);
+      renderPkDetail();
+      return;
+    }
+    if (e.target && e.target.hasAttribute("data-pkhonor")){
+      var hr = pkCurrent(); if (!hr) return;
+      var hs = Object.assign({}, pkGet(hr, "honors") || {});
+      var hv = e.target.value.trim(), hk = e.target.getAttribute("data-pkhonor");
+      if (hv) hs[hk] = hv; else delete hs[hk];
+      pkSet(hr, "honors", hs);
+      return;
+    }
     var el = e.target.closest("[data-pkf]"); if (!el) return;
     if (dateStillTyping(el)) return;       // saved when he leaves the box
     var row = pkCurrent(); if (!row) return;
@@ -1996,6 +2055,24 @@ table.honors .step{
         if (nd) rc.hebrewDob = nd;
       }
       persist(rc); render();
+      return;
+    }
+    if (e.target && e.target.hasAttribute("data-combine")){
+      var rc = byId(selectedId); if (!rc) return;
+      rc.honors = combineHonors(rc.honors, e.target.checked);
+      rc.combineNaming = e.target.checked;
+      persist(rc); renderList();
+      return;
+    }
+    if (e.target && e.target.hasAttribute("data-honor")){
+      var rh = byId(selectedId); if (!rh) return;
+      rh.honors = Object.assign({}, rh.honors || {});
+      var hv = e.target.value.trim();
+      if (hv) rh.honors[e.target.getAttribute("data-honor")] = hv;
+      else delete rh.honors[e.target.getAttribute("data-honor")];
+      persist(rh);
+      var hc = $("honorCount"); if (hc) hc.textContent = honorCount(rh);
+      renderList();
       return;
     }
     var el = e.target.closest("[data-field]");
@@ -2223,7 +2300,7 @@ table.honors .step{
         return Object.assign({id:doc.id}, doc.data() || {});
       });
       if (!selectedId && records.length) selectedId = visible().length ? visible()[0].id : records[0].id;
-      render();
+      keepFocus(render);   // a save shouldn't throw him out of the box he moved to
     }, function(e){
       if (e && e.code === "permission-denied"){
         toast("This account is not set up as a mohel");
