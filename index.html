@@ -234,6 +234,17 @@ table.honors .step{
   display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:7px 22px;
   font-family:var(--ui); font-size:13.5px;
 }
+.cert + .cert{margin-top:16px}
+.honorbelow{margin-top:14px; padding:0 6px}
+.honorbelow .hb-head{display:flex; justify-content:space-between; gap:12px; font-family:var(--ui); font-size:11.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--gold); border-bottom:1px solid var(--gold); padding-bottom:5px; margin-bottom:9px}
+.honorbelow .hb-head span[dir=rtl]{letter-spacing:0; font-size:14px; text-transform:none; font-family:var(--display)}
+.honorbelow .honorlist{display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:7px 22px; font-family:var(--ui); font-size:13.5px}
+.honorbelow .honorlist div{display:flex; justify-content:space-between; gap:10px; border-bottom:1px dotted var(--line-strong); padding-bottom:3px}
+.honorbelow .honorlist span:first-child{color:var(--muted)}
+.honorbelow .honorlist span:last-child{font-weight:600; text-align:right}
+.cert.honorpage .hp-child{text-align:center; font-size:24px; font-weight:700; margin-top:14px; display:flex; flex-direction:column; gap:2px}
+.cert.honorpage .hp-date{text-align:center; font-family:var(--ui); font-size:14px; color:var(--muted); margin-top:6px}
+.cert.honorpage .honorlist{grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px 28px; font-size:15.5px}
 .cert .honorlist div{display:flex; justify-content:space-between; gap:10px; border-bottom:1px dotted var(--line-strong); padding-bottom:3px}
 .cert .honorlist span:first-child{color:var(--muted)}
 .cert .honorlist span:last-child{font-weight:600; text-align:right}
@@ -242,6 +253,14 @@ table.honors .step{
   gap:18px; font-family:var(--ui); font-size:12.5px; color:var(--muted); flex-wrap:wrap;
 }
 .cert .sigline{border-top:1px solid var(--line-strong); padding-top:5px; min-width:220px; margin-top:34px; text-align:center}
+.sigpreview{display:inline-block; border:1px solid var(--line); border-radius:6px; padding:10px 18px; background:#fff; margin-bottom:10px}
+.sigpreview img{display:block; max-height:80px; max-width:320px}
+.cert .sigbox .sigimg{display:block; max-width:240px; max-height:62px; margin:0 auto -4px}
+.cert .sigbox .sigimg + .sigline{margin-top:0}
+.wish{border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:10px}
+.wish-top{display:flex; justify-content:space-between; gap:10px; align-items:center; margin-bottom:3px}
+.wish-name{font-weight:600}
+.impmap{display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:4px 16px}
 .cert .sigline strong{display:block; font-size:14px; color:var(--ink)}
 
 /* ---------- forms ---------- */
@@ -380,6 +399,17 @@ table.honors .step{
   #printArea .cert .en-body{max-width:8.4in; font-size:17px; margin-top:12px}
   #printArea .cert .en-name{font-size:28px}
   #printArea .cert .rule{margin:14px 0}
+  #printArea .cert + .cert{margin-top:0; break-before:page}
+  #printArea .withbelow .cert{height:auto; min-height:4.8in; padding-top:.3in; padding-bottom:.22in}
+  #printArea .withbelow .cert .cert-body{margin-top:8px}
+  #printArea .withbelow .cert .rule{margin:10px 0}
+  #printArea .withbelow .cert .sign{margin-top:6px}
+  #printArea .withbelow .cert .sigline{margin-top:20px}
+  #printArea .honorbelow{--gold:#8C6D33; --muted:#6E6569; --line-strong:#CFC7C8; margin-top:.12in; padding:0 .1in; break-inside:avoid}
+  #printArea .honorbelow .hb-head{margin-bottom:6px}
+  #printArea .honorbelow .honorlist{gap:5px 22px; font-size:12.5px}
+  #printArea .cert.honorpage .honorlist{font-size:17px; gap:14px 40px}
+  #printArea .cert.honorpage .hp-child{font-size:30px}
 }
 @media (prefers-reduced-motion:reduce){ *{animation:none !important; transition:none !important} }
 </style>
@@ -445,6 +475,9 @@ table.honors .step{
       <select id="pkYear" class="search" style="flex:0 0 auto" aria-label="Year"></select>
       <button class="btn ghost" id="pkCsv">Download for Excel</button>
       <button class="btn ghost" id="pkPrint">Print</button>
+      <button class="btn ghost" id="pkImport">Import a list</button>
+      <button class="btn ghost" id="pkWish">Mazel tov</button>
+      <input type="file" id="pkFile" accept=".csv,.xlsx,.xls,text/csv" hidden>
       <button class="btn" id="pkNew">Add an earlier bris</button>
     </div>
     <div class="cols">
@@ -714,6 +747,8 @@ table.honors .step{
     if (!r.childHebrew && !r.childEnglish) out.push(isAdult(r) ? "his name" : "the child's name");
     if (!r.father) out.push("the father's name");
     if (!r.mother && !isAdult(r)) out.push("the mother's name");
+    if (r.father && !r.fatherHebrew && !r.hebrewMotherOnly) out.push("the father's Hebrew name");
+    if (r.mother && !r.motherHebrew && !isAdult(r)) out.push("the mother's Hebrew name");
     if (!isAdult(r) && !r.hebrewDob) out.push("the Hebrew date of birth");
     if (!r.hebrewDate) out.push("the Hebrew date of the bris");
     if (!r.mohelHebrew && !r.mohel) out.push("the mohel's name");
@@ -930,9 +965,34 @@ table.honors .step{
       s.charAt(0).toUpperCase() + s.slice(1) + '</div>';
   }
 
+  // Where the kibudim go: "" under the certificate, after its frame and the mohel's signature
+  // (his choice Dec 10, 2026: the certificate looks complete however many names there are),
+  // "inside" within the frame, "page" on a page of their own, "off" not printed.
+  function honorsPlace(r){ return r.honorsPage || ""; }
+  function honorListHtml(r, given){
+    return '<div class="honorlist">' + given.map(function(h){
+      return '<div><span dir="auto">' + esc(h.label) + '</span><span dir="auto">' + esc(honoreeOf(r, h)) + '</span></div>';
+    }).join("") + '</div>';
+  }
+  // The kibudim on a page of their own, to keep with the certificate.
+  function honorsPageHtml(r, given){
+    var dt = r.brisDate ? fmtDateLong(r.brisDate) : "";
+    var heb = r.hebrewDate || (r.brisDate ? hebDate(r.brisDate) : "");
+    return '<div class="cert honorpage">' +
+      '<div class="heb-title" dir="rtl">הכיבודים בברית</div>' +
+      '<div class="en-title">The Honors at the Bris</div>' +
+      '<div class="hp-child">' + (r.childHebrew ? '<span dir="rtl">' + esc(r.childHebrew) + '</span>' : '') +
+        (r.childEnglish ? '<span>' + esc(r.childEnglish) + '</span>' : '') + '</div>' +
+      '<div class="hp-date">' + [heb ? '<span dir="rtl">' + esc(heb) + '</span>' : '', esc(dt)].filter(Boolean).join(' · ') + '</div>' +
+      '<div class="rule"></div>' +
+      (r.place ? '<div class="cert-place" dir="auto">' + esc(r.place) + '</div>' : '') +
+      honorListHtml(r, given) + '</div>';
+  }
   function certificate(r){
     var given = honorsFor(r).filter(function(h){ return honoreeOf(r, h); });
-    return '<div class="certwrap"><div class="cert">' +
+    var where = honorsPlace(r);
+    var below = where === "" && given.length;
+    return '<div class="certwrap' + (below ? ' withbelow' : '') + '"><div class="cert">' +
       '<div class="heb-title" dir="auto">' + esc(templateFor(r).title || "") + '</div>' +
       '<div class="en-title">Certificate of Bris Milah</div>' +
       '<p class="cert-body" dir="auto">' + renderTemplate(r, templateFor(r).body) + '</p>' +
@@ -940,15 +1000,20 @@ table.honors .step{
       (r.namedAfter ? '<div class="lines"><div' + (r.namedAfterSmall ? ' class="small"' : '') + '>Named after ' + esc(r.namedAfter) + '</div></div>' : '') +
       '<div class="rule"></div>' +
       (r.place ? '<div class="cert-place" dir="auto">' + esc(r.place) + '</div>' : '') +
-      (given.length
-        ? '<div class="honorlist">' + given.map(function(h){
-            return '<div><span dir="auto">' + esc(h.label) + '</span><span dir="auto">' + esc(honoreeOf(r, h)) + '</span></div>';
-          }).join("") + '</div>'
-        : '<div class="lines"><div>Honors appear here once the family fills in the form.</div></div>') +
+      (where !== "inside"
+        ? ''
+        : given.length
+          ? honorListHtml(r, given)
+          : '<div class="lines"><div>Honors appear here once the family fills in the form.</div></div>') +
       // A line to sign by hand, with the mohel's name in English under it.
-      (r.mohel ? '<div class="sign"><div></div><div class="sigline"><strong>' + esc(r.mohel) + '</strong>Mohel</div></div>' : '') +
+      (r.mohel || r.signature ? '<div class="sign"><div></div><div class="sigbox">' +
+        (r.signature && /^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(r.signature) ? '<img class="sigimg" src="' + r.signature + '" alt="">' : '') +
+        '<div class="sigline"><strong>' + esc(r.mohel || "") + '</strong>Mohel</div></div></div>' : '') +
       (certLabel(r) ? '<div class="cert-no">' + esc(certLabel(r)) + '</div>' : '') +
-      '</div></div>';
+      '</div>' +
+      (below ? '<div class="honorbelow"><div class="hb-head"><span>The honors at the bris</span><span dir="rtl">הכיבודים בברית</span></div>' +
+        honorListHtml(r, given) + '</div>' : '') +
+      (where === "page" && given.length ? honorsPageHtml(r, given) : '') + '</div>';
   }
 
   function renderDetail(){
@@ -1028,6 +1093,7 @@ table.honors .step{
       '</div></div>';
 
     // The quotes he set in My details travel with the bris, so the family's link shows them too.
+    syncSig(r);
     var pq = profileQuotes();
     if (JSON.stringify(r.cardQuotes || {}) !== JSON.stringify(pq)){ r.cardQuotes = pq; persist(r); }
     h += '<div class="section"><h3>Honor cards</h3>' +
@@ -1036,7 +1102,13 @@ table.honors .step{
 
     h += '<div class="section"><h3>Certificate wording</h3>' + templateEditor(r) + '</div>';
 
-    h += '<div class="section"><h3>Certificate preview</h3>' + certificate(r) +
+    var hp = honorsPlace(r);
+    h += '<div class="section"><h3>Certificate preview</h3>' +
+      '<div class="field" style="max-width:420px"><label for="f_honorsPage">The kibudim</label>' +
+      '<select id="f_honorsPage" data-field="honorsPage">' +
+        [["", "Under the certificate, after the frame and signature"], ["inside", "Inside the certificate’s frame"], ["page", "On a page of their own, after the certificate"], ["off", "Not printed"]]
+          .map(function(o){ return '<option value="' + o[0] + '"' + (hp === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join("") +
+      '</select></div>' + certificate(r) +
       '<div class="actions" style="margin-top:14px">' +
         '<button class="btn ghost small" data-act="printcert">Print or save as PDF</button>' +
       '</div></div>';
@@ -2037,8 +2109,31 @@ table.honors .step{
           '<div class="field" style="grid-column:1 / -1"><label for="p_qe_' + x.g + '">What it means, in English (on English cards, only with your own line)</label>' +
           '<input id="p_qe_' + x.g + '" data-p="qe_' + x.g + '" placeholder="' + esc(CARD_QUOTES[x.g].e) + '" value="' + esc(profile["qe_" + x.g] || "") + '"></div></div>';
       }).join("") +
+      '<h3 style="margin-top:22px">Your signature on the certificates</h3>' +
+      '<p class="hint" style="margin-bottom:10px">Sign on white paper, take a photo, and choose it here. The paper turns clear and only the ink stays.</p>' +
+      (profile.signature ? '<div class="sigpreview"><img src="' + profile.signature + '" alt="Your signature"></div>' : '') +
+      '<div class="actions" style="margin-bottom:10px">' +
+        '<button class="btn ghost small" id="sigPick">' + (profile.signature ? 'Choose another picture' : 'Choose a picture of your signature') + '</button>' +
+        (profile.signature ? '<button class="btn ghost small" id="sigRemove">Remove it</button>' : '') +
+        '<input type="file" id="sigFile" accept="image/*" hidden></div>' +
+      (profile.signature ? '<label class="check" style="margin-bottom:14px"><input type="checkbox" id="autoSign"' + (profile.autoSign !== false ? ' checked' : '') + '>' +
+        '<span>Sign every certificate with it automatically</span></label>' : '') +
       '<div class="actions"><button class="btn" id="saveProfile">Save my details</button></div>' +
       '</div></div></div>';
+
+    var saveSig = function(msg){ if (pdoc) pdoc.set(profile).catch(function(){ toast("Could not save your details"); }); renderProfile(); toast(msg); };
+    $("sigPick").addEventListener("click", function(){ $("sigFile").click(); });
+    $("sigFile").addEventListener("change", function(){
+      var f = this.files && this.files[0]; if (!f) return;
+      readSignature(f, function(url){
+        if (!url){ toast("No signature found in that picture"); return; }
+        if (url.length > 300000){ toast("That picture is too large. Try a closer photo"); return; }
+        profile.signature = url; if (profile.autoSign == null) profile.autoSign = true;
+        saveSig("Signature saved");
+      });
+    });
+    if ($("sigRemove")) $("sigRemove").addEventListener("click", function(){ profile.signature = ""; saveSig("Signature removed"); });
+    if ($("autoSign")) $("autoSign").addEventListener("change", function(){ profile.autoSign = this.checked; saveSig(this.checked ? "Certificates will be signed" : "Certificates will not be signed"); });
 
     $("saveProfile").addEventListener("click", function(){
       $("viewMe").querySelectorAll("[data-p]").forEach(function(el){
@@ -2064,6 +2159,7 @@ table.honors .step{
   // Earlier brissen are typed straight into the pinkes.
   var pinkes = [], pcoll = null;
   var pkSel = null, pkQuery = "", pkYear = "all";
+  var pkWishOpen = false, pkImp = null;
 
   var PK_FIELDS = [
     {g:"The bris", k:"brisDate",    l:"Date of the bris", t:"date", s:1},
@@ -2099,12 +2195,16 @@ table.honors .step{
     return null;
   }
 
+  function pkByCode(code){
+    for (var i = 0; i < pinkes.length; i++) if (pinkes[i].brisCode === code) return pinkes[i];
+    return null;
+  }
   // One line per bris: brissen in the app from their date on, plus earlier ones typed in.
   function pkRows(){
     var today = todayISO(), rows = [];
     records.forEach(function(r){
       if (!r.brisDate || r.brisDate > today) return;
-      rows.push({key:r.id, bris:r, p:pkById(r.id)});
+      rows.push({key:r.id, bris:r, p:pkById(r.id) || pkByCode(r.id)});
     });
     pinkes.forEach(function(p){
       if (p.brisCode && byId(p.brisCode)) return;
@@ -2194,6 +2294,9 @@ table.honors .step{
   }
 
   function renderPkDetail(){
+    var wb = $("pkWish"); if (wb){ var wn = pkWishes().length; wb.textContent = "Mazel tov" + (wn ? " (" + wn + ")" : ""); }
+    if (pkImp){ $("pkDetail").innerHTML = pkImportHtml(); return; }
+    if (pkWishOpen){ $("pkDetail").innerHTML = pkWishHtml(); return; }
     var row = pkCurrent();
     if (!row){
       $("pkDetail").innerHTML = '<div class="empty" style="padding:56px 20px">Choose a bris on the left.' +
@@ -2241,11 +2344,315 @@ table.honors .step{
       h += '<div class="section"><h3>Kibudim (optional)</h3>' +
         honorsTable(pkHonorRec(row), "data-pkhonor") + '</div>';
     }
+    h += pkCertSection(row);
     h += '<div class="section"><div class="actions">' +
       (row.bris ? '<button class="btn ghost small" data-pkact="open">Open in the workspace</button>'
                 : '<button class="btn ghost small" data-pkact="delete">Delete this entry</button>') +
       '</div></div>';
     $("pkDetail").innerHTML = h;
+  }
+
+  /* ---------- a certificate from the pinkes, with one press ---------- */
+  // An entry added by hand has no bris record; the certificate is drawn from the pinkes.
+  // Sending it makes a bris record (with its own family link), the way the app sends any certificate.
+  function pkCertRec(row){
+    if (row.bris){ syncSig(row.bris); return row.bris; }
+    var r = blank("", pkKind(row));
+    PK_SHARED.forEach(function(k){ if (pkGet(row, k)) r[k] = pkGet(row, k); });
+    r.honors = Object.assign({}, pkGet(row, "honors") || {});
+    r.combineNaming = !!pkGet(row, "combineNaming");
+    r.signature = sigFor();
+    return r;
+  }
+  function pkCertSection(row){
+    var r = pkCertRec(row), sent = row.bris && row.bris.certSentAt, miss = certMissing(r);
+    return '<div class="section"><h3>Certificate</h3>' +
+      (miss.length && !sent ? '<div class="note" style="margin-bottom:10px">Still missing on the certificate: ' + esc(miss.join(", ")) +
+        '. Fill them in above before you send it.</div>' : '') +
+      (sent ? '<p class="hint" style="margin-bottom:10px">Sent ' + fmtDate(sent.slice(0, 10)) +
+                (row.bris.certSentVia ? ' by ' + esc(row.bris.certSentVia) : '') + '.</p>'
+            : '<p class="hint" style="margin-bottom:10px">One press sends the parents a link to this certificate' +
+                (pkGet(row, "familyPhone") ? '' : ' (no phone number above: WhatsApp will ask whom to send it to)') + '.</p>') +
+      '<div class="actions" style="margin-bottom:14px">' +
+        '<button class="btn small" data-pkact="certwa">' + (sent ? 'Send again by WhatsApp' : 'Send by WhatsApp') + '</button>' +
+        '<button class="btn ghost small" data-pkact="certmail">' + (sent ? 'Send again by email' : 'Send by email') + '</button>' +
+        '<button class="btn ghost small" data-pkact="certprint">Print or save as PDF</button>' +
+      '</div>' + certificate(r) + '</div>';
+  }
+  function pkEnsureBris(row){
+    if (row.bris) return row.bris;
+    var p = row.p, r = pkCertRec(row);
+    r.code = makeCode(); r.id = r.code;
+    r.status = "details"; r.fromPinkes = p.id;
+    records.push(r); persist(r);
+    p.brisCode = r.code; persistP(p);
+    pkSel = r.id;
+    return r;
+  }
+
+  /* ---------- the signature ---------- */
+  function sigFor(){ return profile.signature && profile.autoSign !== false ? profile.signature : ""; }
+  // The certificate carries the signature itself, so the family's link shows it too.
+  function syncSig(r){
+    var s0 = sigFor();
+    if ((r.signature || "") !== s0){ r.signature = s0; persist(r); }
+  }
+  // A photo or scan of a signature on paper: the paper turns clear, the ink stays.
+  function readSignature(file, done){
+    var fr = new FileReader();
+    fr.onload = function(){
+      var img = new Image();
+      img.onload = function(){
+        var k = Math.min(1, 900 / img.width, 360 / img.height);
+        var w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+        var c = document.createElement("canvas"); c.width = w; c.height = h;
+        var x = c.getContext("2d"); x.drawImage(img, 0, 0, w, h);
+        var d = x.getImageData(0, 0, w, h), a = d.data, lum = [], sum = 0;
+        for (var i = 0; i < a.length; i += 4){
+          var L = a[i+3] < 20 ? 255 : .3 * a[i] + .59 * a[i+1] + .11 * a[i+2];
+          lum.push(L); sum += L;
+        }
+        var paper = Math.min(235, sum / lum.length);           // the paper's brightness
+        var hi = paper - 25, lo = paper - 110;
+        var minX = w, minY = h, maxX = -1, maxY = -1;
+        for (var j = 0; j < lum.length; j++){
+          var al = lum[j] >= hi ? 0 : lum[j] <= lo ? 255 : Math.round((hi - lum[j]) / (hi - lo) * 255);
+          a[j*4] = 26; a[j*4+1] = 30; a[j*4+2] = 64; a[j*4+3] = al;
+          if (al > 60){ var px = j % w, py = (j / w) | 0; if (px < minX) minX = px; if (px > maxX) maxX = px; if (py < minY) minY = py; if (py > maxY) maxY = py; }
+        }
+        if (maxX < 0){ done(""); return; }
+        x.putImageData(d, 0, 0);
+        var cw = maxX - minX + 9, ch = maxY - minY + 9;
+        var k2 = Math.min(1, 560 / cw, 180 / ch);
+        var o = document.createElement("canvas"); o.width = Math.max(1, Math.round(cw * k2)); o.height = Math.max(1, Math.round(ch * k2));
+        o.getContext("2d").drawImage(c, minX - 4, minY - 4, cw, ch, 0, 0, o.width, o.height);
+        done(o.toDataURL("image/png"));
+      };
+      img.onerror = function(){ done(""); };
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  }
+
+  /* ---------- mazel tov reminders ---------- */
+  var HEB_EN = null;
+  function hebPartsEn(iso){
+    HEB_EN = HEB_EN || new Intl.DateTimeFormat("en-u-ca-hebrew", {day:"numeric", month:"long", year:"numeric", timeZone:"UTC"});
+    var d = {}; HEB_EN.formatToParts(new Date(iso + "T12:00:00Z")).forEach(function(x){ d[x.type] = x.value; });
+    return {d:+d.day, m:d.month, y:parseInt(d.year, 10)};
+  }
+  // The English date of the n-th Hebrew birthday. A boy born in Adar has it in Adar II in a leap year;
+  // a 30th that a year lacks falls on the 1st of the next month.
+  function hebBirthday(dob, night, n){
+    var src = night ? addDays(dob, 1) : dob, P = hebPartsEn(src), ty = P.y + n;
+    var start = addDays(src, Math.round(n * 365.2425) - 45), first = null;
+    for (var i = 0; i < 95; i++){
+      var iso = addDays(start, i), q = hebPartsEn(iso);
+      if (q.y !== ty) continue;
+      var same = q.m === P.m || (/^Adar/.test(P.m) && (q.m === "Adar II" || (q.m === "Adar" && P.m !== "Adar")));
+      if (same && q.d === P.d) return iso;
+      if (same && P.d === 30 && q.d === 29) first = addDays(iso, 1);
+    }
+    return first || "";
+  }
+  var WISHES = [
+    {k:"b1",   n:1,  heb:false, before:14, l:"First birthday"},
+    {k:"up3",  n:3,  heb:true,  before:30, l:"Upsherin / going to cheder"},
+    {k:"bm13", n:13, heb:true,  before:60, l:"Bar mitzvah"}
+  ];
+  // Everything due from a few weeks ahead (two months for a bar mitzvah) until two weeks after.
+  function pkWishes(){
+    var today = todayISO(), out = [];
+    pkRows().forEach(function(row){
+      if (pkKind(row) !== "infant") return;
+      var dob = pkGet(row, "dob"), approx = false;
+      if (!dob && pkGet(row, "brisDate")){ dob = addDays(pkGet(row, "brisDate"), -7); approx = true; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) return;
+      var done = pkGet(row, "wished") || {};
+      WISHES.forEach(function(w){
+        if (done[w.k]) return;
+        var guess = (+dob.slice(0, 4) + w.n) + dob.slice(4);
+        if (guess < addDays(today, -60) || guess > addDays(today, 120)) return;    // far off: skip the work
+        var on = w.heb ? hebBirthday(dob, !!pkGet(row, "bornAtNight"), w.n) : guess.replace(/-02-29$/, "-03-01");
+        if (!on || on < addDays(today, -14) || on > addDays(today, w.before)) return;
+        out.push({row:row, w:w, on:on, approx:approx});
+      });
+    });
+    return out.sort(function(a, b){ return a.on.localeCompare(b.on); });
+  }
+  function wishText(x){
+    var name = (pkGet(x.row, "childEnglish") || pkGet(x.row, "childHebrew") || "your son").split(" ")[0];
+    var sign = (profile.name ? "\n\n" + profile.name : "") + (profile.phone ? "\n" + profile.phone : "");
+    if (x.w.k === "b1") return "Mazel tov on " + name + "’s first birthday! It was a zechus to be at his bris a year ago. Wishing you much nachas from him." + sign;
+    if (x.w.k === "up3") return "Mazel tov on " + name + "’s upsherin! It was a zechus to be at his bris three years ago. May he grow in Torah and yiras Shamayim, and bring you much nachas." + sign;
+    return "Mazel tov on " + name + "’s bar mitzvah! Thirteen years ago I had the zechus to be the mohel at his bris. May he grow in Torah and mitzvos, and bring you much nachas." + sign;
+  }
+  function pkWishHtml(){
+    var ws = pkWishes(), today = todayISO();
+    var when = function(on){
+      var n = Math.round((Date.parse(on) - Date.parse(today)) / 864e5);
+      return n === 0 ? "today" : n > 0 ? "in " + n + (n === 1 ? " day" : " days") : n === -1 ? "yesterday" : (-n) + " days ago";
+    };
+    return '<div class="detail-head"><div class="detail-title">Mazel tov</div>' +
+      '<div class="detail-sub">First birthdays, upsherins and bar mitzvahs of the boys in your pinkes</div></div>' +
+      '<div class="section">' + (ws.length ? ws.map(function(x, i){
+        var parents = [pkGet(x.row, "father"), pkGet(x.row, "mother")].filter(Boolean).join(" & ");
+        return '<div class="wish"><div class="wish-top"><span class="wish-name" dir="auto">' + esc(pkName(x.row)) + '</span>' +
+            '<span class="chip ' + (x.w.k === "bm13" ? "ready" : "draft") + '">' + esc(x.w.l) + '</span></div>' +
+          '<div class="hint">' + fmtDate(x.on) + ' · ' + when(x.on) + (parents ? ' · ' + esc(parents) : '') +
+            (x.approx ? ' · worked out from the bris date (no date of birth)' : '') +
+            (pkGet(x.row, "familyPhone") ? '' : ' · no phone in the pinkes') + '</div>' +
+          '<div class="actions" style="margin-top:8px">' +
+            '<button class="btn small" data-wish="wa" data-i="' + i + '">WhatsApp</button>' +
+            '<button class="btn ghost small" data-wish="mail" data-i="' + i + '">Email</button>' +
+            '<button class="btn ghost small" data-wish="done" data-i="' + i + '">Done</button>' +
+            '<button class="btn ghost small" data-wish="open" data-i="' + i + '">Open</button></div></div>';
+      }).join("") : '<div class="empty">Nothing coming up. Bar mitzvahs show here two months ahead, upsherins a month ahead and first birthdays two weeks ahead.</div>') +
+      '</div>';
+  }
+
+  /* ---------- importing a whole pinkes ---------- */
+  // Each column of his file is matched to a box in the pinkes by its heading; he can change any match.
+  var IMP_TARGETS = PK_FIELDS.filter(function(f){ return f.k !== "bornAtNight"; }).map(function(f){ return {k:f.k, l:f.l}; })
+    .concat([{k:"kind", l:"Kind (baby, adult, conversion)"}])
+    .concat([["kvatterin","Kvatterin"],["kvatter","Kvatter"],["kisei","Kisei shel Eliyahu"],["kisei_av","Kisei shel Eliyahu to the father"],
+             ["sandek","Sandek"],["sandek_am","Sandek to the Sandek m'umad"],["amidah","Sandek m'umad"],["asher","Brachos"],["krias","Krias haShem"]]
+      .map(function(x){ return {k:"h_" + x[0], l:"Kibud: " + x[1]}; }));
+  var IMP_SYN = {
+    brisDate:["date of the bris","bris date","date of bris","bris","date","תאריך ברית","תאריך המילה","תאריך"],
+    hebrewDate:["hebrew date","hebrew date of the bris","תאריך עברי"],
+    place:["place","location","shul","hall","מקום"],
+    assisting:["assisting","assistant"],
+    childEnglish:["english name","name","child","childs name","child name","baby","baby name"],
+    childHebrew:["hebrew name","שם","שם הילד","שם עברי"],
+    dob:["date of birth","dob","birth date","birthday","born","תאריך לידה"],
+    hebrewDob:["hebrew date of birth"],
+    father:["father","dad","fathers name","אב","שם האב"],
+    fatherHebrew:["father hebrew name","father hebrew","fathers hebrew name"],
+    mother:["mother","mom","mothers name","אם","שם האם"],
+    motherHebrew:["mother hebrew name","mother hebrew","mothers hebrew name"],
+    address:["address","כתובת"],
+    familyPhone:["phone","telephone","tel","cell","mobile","phone number","טלפון","פלאפון"],
+    familyEmail:["email","e-mail","mail"],
+    consentDate:["consent signed on","consent date","consent"],
+    consentLink:["link to the signed form","consent link"],
+    notes:["notes","note","comments","הערות"],
+    kind:["kind","type"],
+    h_sandek:["sandek","סנדק"], h_kvatter:["kvatter","קוואטער"], h_kvatterin:["kvatterin","קוואטערין"],
+    h_kisei:["kisei shel eliyahu","kisei"], h_asher:["brachos","ברכות"], h_krias:["krias hashem","naming"], h_amidah:["sandek mumad","sandek m umad","amidah"]
+  };
+  function impNorm(t){ return String(t || "").toLowerCase().replace(/[’'״"().:_\-—]/g, " ").replace(/\s+/g, " ").trim(); }
+  function impGuess(head){
+    var n = impNorm(head); if (!n) return "";
+    for (var i = 0; i < IMP_TARGETS.length; i++) if (impNorm(IMP_TARGETS[i].l) === n) return IMP_TARGETS[i].k;
+    for (var k in IMP_SYN) if (IMP_SYN[k].some(function(x){ return impNorm(x) === n; })) return k;
+    return "";
+  }
+  function parseCsv(text){
+    var rows = [], row = [], f = "", q = false;
+    text = text.replace(/^﻿/, "");
+    for (var i = 0; i < text.length; i++){
+      var c = text[i];
+      if (q){ if (c === '"'){ if (text[i+1] === '"'){ f += '"'; i++; } else q = false; } else f += c; }
+      else if (c === '"') q = true;
+      else if (c === ","){ row.push(f); f = ""; }
+      else if (c === "\n" || c === "\r"){ if (c === "\r" && text[i+1] === "\n") i++; row.push(f); rows.push(row); row = []; f = ""; }
+      else f += c;
+    }
+    if (f || row.length){ row.push(f); rows.push(row); }
+    return rows.filter(function(r){ return r.some(function(x){ return String(x).trim(); }); });
+  }
+  function impDate(v){
+    if (v == null || v === "") return "";
+    if (v instanceof Date && !isNaN(v)) return v.toISOString().slice(0, 10);
+    if (typeof v === "number" && v > 1000 && v < 80000)               // an Excel date
+      return new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 864e5).toISOString().slice(0, 10);
+    var t = String(v).trim(), m;
+    if ((m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return m[1] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[3]).slice(-2);
+    if ((m = t.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/))){
+      var y = +m[3]; if (y < 100) y += y > 40 ? 1900 : 2000;
+      return y + "-" + ("0" + m[1]).slice(-2) + "-" + ("0" + m[2]).slice(-2);     // month first, as in the US
+    }
+    var d = Date.parse(t + " 12:00 UTC"); if (isNaN(d)) d = Date.parse(t);
+    return isNaN(d) ? "" : new Date(d).toISOString().slice(0, 10);
+  }
+  function impKind(v){
+    var t = impNorm(v);
+    return /conver|גיור|גר/.test(t) ? "convert" : /adult|later|גדול/.test(t) ? "adult" : "infant";
+  }
+  function loadXlsx(done){
+    if (window.XLSX){ done(); return; }
+    var sc = document.createElement("script");
+    sc.src = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
+    sc.onload = done; sc.onerror = function(){ toast("Could not open Excel files right now. Save it as CSV and try again"); };
+    document.head.appendChild(sc);
+  }
+  function pkReadFile(file){
+    var excel = /\.xlsx?$/i.test(file.name);
+    var start = function(rows){
+      if (!rows || rows.length < 2){ toast("The file has no rows to import"); return; }
+      var heads = rows[0].map(function(x){ return String(x == null ? "" : x).trim(); });
+      pkImp = { name:file.name, heads:heads, rows:rows.slice(1), map:heads.map(impGuess) };
+      pkWishOpen = false; pkSel = null; renderPkList(); renderPkDetail();
+    };
+    var fr = new FileReader();
+    if (excel){
+      loadXlsx(function(){
+        fr.onload = function(){
+          try {
+            var wb = XLSX.read(new Uint8Array(fr.result), {type:"array", cellDates:true});
+            start(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, raw:true, defval:""}));
+          } catch (e){ toast("Could not read that file"); }
+        };
+        fr.readAsArrayBuffer(file);
+      });
+    } else {
+      fr.onload = function(){ start(parseCsv(String(fr.result))); };
+      fr.readAsText(file);
+    }
+  }
+  function impBuild(){
+    var out = [], have = {}, dup = 0;
+    pkRows().forEach(function(row){ have[pkGet(row, "brisDate") + "|" + impNorm(pkName(row))] = 1; });
+    pkImp.rows.forEach(function(cells){
+      var p = { kind:"infant" }, hs = {}, any = false;
+      pkImp.map.forEach(function(k, i){
+        var v = cells[i]; if (!k || v == null || String(v).trim() === "") return;
+        any = true;
+        if (k.slice(0, 2) === "h_"){ hs[k.slice(2)] = String(v).trim(); return; }
+        if (k === "kind"){ p.kind = impKind(v); return; }
+        var f = PK_FIELDS.filter(function(x){ return x.k === k; })[0];
+        p[k] = f && f.t === "date" ? impDate(v) : (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).trim());
+      });
+      if (!any) return;
+      if (Object.keys(hs).length) p.honors = hs;
+      if (p.brisDate && !p.hebrewDate) p.hebrewDate = hebDate(p.brisDate);
+      if (p.dob && !p.hebrewDob) p.hebrewDob = hebDate(p.dob);
+      var key = (p.brisDate || "") + "|" + impNorm(p.childEnglish || p.childHebrew || "Name not filled in");
+      if (have[key]){ dup++; return; }
+      have[key] = 1; out.push(p);
+    });
+    return {list:out, dup:dup};
+  }
+  function pkImportHtml(){
+    var b = impBuild(), noDate = b.list.filter(function(p){ return !p.brisDate; }).length;
+    var ex = pkImp.rows[0] || [];
+    var exv = function(v){ return String(v instanceof Date ? v.toISOString().slice(0, 10) : v).slice(0, 40); };
+    return '<div class="detail-head"><div class="detail-title">Import a list</div>' +
+      '<div class="detail-sub">' + esc(pkImp.name) + ' · ' + pkImp.rows.length + ' rows</div></div>' +
+      '<div class="section"><p class="hint" style="margin-bottom:12px">Each column of your file goes into the box shown under it. ' +
+        'Change any that are wrong, or choose “Leave out”. Brissen already in your pinkes (same date and name) are skipped.</p>' +
+      '<div class="impmap">' + pkImp.heads.map(function(hd, i){
+        return '<div class="field"><label for="imp_' + i + '">' + esc(hd || "Column " + (i + 1)) +
+          (ex[i] !== undefined && String(ex[i]).trim() ? ' <span class="hint">e.g. ' + esc(exv(ex[i])) + '</span>' : '') + '</label>' +
+          '<select id="imp_' + i + '" data-impcol="' + i + '"><option value="">Leave out</option>' +
+          IMP_TARGETS.map(function(t){ return '<option value="' + t.k + '"' + (pkImp.map[i] === t.k ? ' selected' : '') + '>' + esc(t.l) + '</option>'; }).join("") +
+          '</select></div>';
+      }).join("") + '</div>' +
+      '<p style="margin:14px 0 4px"><strong>' + b.list.length + '</strong> ' + (b.list.length === 1 ? 'bris' : 'brissen') + ' will be added' +
+        (b.dup ? ', ' + b.dup + ' already in the pinkes' : '') + (noDate ? '. ' + noDate + ' have no date of the bris' : '') + '.</p>' +
+      '<div class="actions"><button class="btn" data-imp="go"' + (b.list.length ? '' : ' disabled') + '>Add them to the pinkes</button>' +
+        '<button class="btn ghost" data-imp="cancel">Cancel</button></div></div>';
   }
 
   function pkHonorRec(row){
@@ -2319,7 +2726,7 @@ table.honors .step{
   $("pkYear").addEventListener("change", function(e){ pkYear = e.target.value; renderPkList(); });
   $("pkList").addEventListener("click", function(e){
     var b = e.target.closest("[data-pk]"); if (!b) return;
-    pkSel = b.getAttribute("data-pk"); renderPkList(); renderPkDetail();
+    pkSel = b.getAttribute("data-pk"); pkWishOpen = false; pkImp = null; renderPkList(); renderPkDetail();
   });
   $("pkNew").addEventListener("click", function(){
     var p = { id: "p" + Date.now().toString(36), kind: "infant", createdAt: new Date().toISOString(),
@@ -2334,6 +2741,43 @@ table.honors .step{
       .then(function(){ toast("Pinkes saved — opens in Excel"); }, function(){ toast("Could not save the file"); });
   });
   $("pkPrint").addEventListener("click", printPinkes);
+  $("pkWish").addEventListener("click", function(){ pkWishOpen = true; pkImp = null; pkSel = null; renderPkList(); renderPkDetail(); });
+  $("pkImport").addEventListener("click", function(){ $("pkFile").value = ""; $("pkFile").click(); });
+  $("pkFile").addEventListener("change", function(){ if (this.files && this.files[0]) pkReadFile(this.files[0]); });
+  $("pkDetail").addEventListener("change", function(e){
+    var sel = e.target.closest && e.target.closest("[data-impcol]");
+    if (sel && pkImp){ pkImp.map[+sel.getAttribute("data-impcol")] = sel.value; renderPkDetail(); }
+  });
+  $("pkDetail").addEventListener("click", function(e){
+    var ib = e.target.closest("[data-imp]");
+    if (ib && pkImp){
+      if (ib.getAttribute("data-imp") === "cancel"){ pkImp = null; renderPkDetail(); return; }
+      var b = impBuild(), t0 = Date.now();
+      b.list.forEach(function(p, i){
+        p.id = "p" + t0.toString(36) + i.toString(36);
+        p.createdAt = new Date(t0 + i).toISOString();
+        pinkes.push(p); persistP(p);
+      });
+      pkImp = null; pkYear = "all"; renderPinkes();
+      toast(b.list.length + (b.list.length === 1 ? " bris" : " brissen") + " added to the pinkes");
+      return;
+    }
+    var wb = e.target.closest("[data-wish]"); if (!wb) return;
+    var x = pkWishes()[+wb.getAttribute("data-i")]; if (!x) return;
+    var how = wb.getAttribute("data-wish");
+    var markDone = function(){ var d = Object.assign({}, pkGet(x.row, "wished") || {}); d[x.w.k] = todayISO(); pkSet(x.row, "wished", d); };
+    if (how === "wa"){
+      var ph = String(pkGet(x.row, "familyPhone") || "").replace(/\D/g, ""); if (ph.length === 10) ph = "1" + ph;
+      window.open("https://wa.me/" + ph + "?text=" + encodeURIComponent(wishText(x)), "_blank", "noopener");
+      markDone(); toast("Sent. It is off the list");
+    } else if (how === "mail"){
+      window.location.href = "mailto:" + encodeURIComponent(pkGet(x.row, "familyEmail") || "") +
+        "?subject=" + encodeURIComponent("Mazel tov!") + "&body=" + encodeURIComponent(wishText(x));
+      markDone();
+    } else if (how === "done"){ markDone(); }
+    else if (how === "open"){ pkSel = x.row.key; pkWishOpen = false; renderPkList(); }
+    renderPkDetail();
+  });
   $("pkDetail").addEventListener("change", function(e){
     if (e.target && e.target.hasAttribute("data-pkcombine")){
       var cr = pkCurrent(); if (!cr) return;
@@ -2373,6 +2817,13 @@ table.honors .step{
     var row = pkCurrent(); if (!row) return;
     var act = b.getAttribute("data-pkact");
     if (act === "open"){ selectedId = row.bris.id; view = "work"; render(); }
+    else if (act === "certprint"){ printCert(pkCertRec(row)); }
+    else if (act === "certwa" || act === "certmail"){
+      var cr = pkEnsureBris(row); syncSig(cr);
+      if (act === "certwa"){ window.open(waLink(cr), "_blank", "noopener"); markSent(cr, "WhatsApp"); }
+      else { window.location.href = mailLink(cr); markSent(cr, "email"); }
+      view = "pinkes"; renderPinkes(); toast("Certificate sent");
+    }
     else if (act === "delete" && !row.bris){
       if (!confirm("Delete this entry from the pinkes? This cannot be undone.")) return;
       pinkes = pinkes.filter(function(p){ return p.id !== row.key; });
