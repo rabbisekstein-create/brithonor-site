@@ -730,9 +730,9 @@ table.honors .step{
     return location.origin + location.pathname.replace(/index\.html$/, "") + "#" + r.code;
   }
 
-  function makeCode(){
+  function makeCode(n){
     var a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", s = "";
-    for (var i=0;i<6;i++) s += a[Math.floor(Math.random()*a.length)];
+    for (var i=0;i<(n || 8);i++) s += a[Math.floor(Math.random()*a.length)];
     return s;
   }
 
@@ -756,7 +756,7 @@ table.honors .step{
   }
   // The certificate goes to the parents the day after the bris.
   function certDue(r){ return !!r.brisDate && r.brisDate < todayISO() && !r.certSentAt; }
-  function toMail(r){ return !!(r.printRequest && r.printRequest.requestedAt) && !r.printMailedAt; }
+  function toMail(r){ return !!((r.printRequest && r.printRequest.requestedAt) || r.printRequested) && !r.printMailedAt; }
 
   // What the certificate still lacks. The mohel fills most of these in himself.
   function certMissing(r){
@@ -836,12 +836,42 @@ table.honors .step{
   }
 
   /* ---------- storage ---------- */
+  // The family's phone, email and mailing address are not kept on the bris
+  // itself, which anyone with the family's link can open. They go to
+  // contacts/{code}, which only the mohel can read. The family can write
+  // there but not read it back, so their own device remembers what they typed.
+  var PRIVATE = ["familyPhone", "familyEmail", "printRequest"];
+  var contacts = {}, ctColl = null;
+  function rememberContact(code, rec){
+    try {
+      var keep = {}; PRIVATE.forEach(function(f){ if (rec[f]) keep[f] = rec[f]; });
+      localStorage.setItem("bh_contact_" + code, JSON.stringify(keep));
+    } catch (e) {}
+  }
+  function recalledContact(code){
+    try { return JSON.parse(localStorage.getItem("bh_contact_" + code) || "{}") || {}; } catch (e) { return {}; }
+  }
   function persist(rec){
     // (offline) redraw after Tab has moved the cursor, like the database would
     if (!coll) { setTimeout(function(){ keepFocus(render); }, 0); return Promise.resolve(); }
-    var body = {}; for (var k in rec) if (k !== "id") body[k] = rec[k];
+    var body = {}; for (var k in rec) if (k !== "id" && PRIVATE.indexOf(k) < 0) body[k] = rec[k];
     if (user && !body.owner) body.owner = user.uid;
-    return coll.doc(rec.id).set(body).catch(function(e){
+    body.printRequested = (rec.printRequest && rec.printRequest.requestedAt) || "";
+    var c = { owner: body.owner || "" }, any = false, before = user ? null : recalledContact(rec.id);
+    PRIVATE.forEach(function(f){
+      if (!(f in rec)) return;
+      if (!user){
+        // a family sends only what it changed on this device, and an empty box never wipes what the mohel has
+        if (!rec[f] || JSON.stringify(rec[f]) === JSON.stringify(before[f])) return;
+      }
+      c[f] = rec[f] == null ? null : rec[f]; any = true;
+    });
+    if (!user) rememberContact(rec.id, rec);
+    // one batch, so the rules see the bris and its private details together
+    var batch = db.batch();
+    batch.set(coll.doc(rec.id), body);
+    if (any && c.owner) batch.set(db.collection("contacts").doc(rec.id), c, { merge: true });
+    return batch.commit().catch(function(e){
       toast("Could not save: " + (e && e.code ? e.code : "error"));
     });
   }
@@ -1817,7 +1847,7 @@ table.honors .step{
         'who receives each honor at the bris.</p></div>' +
         '<div class="panel"><div class="section">' +
         '<div class="field"><label for="codeIn">Your code</label>' +
-        '<input id="codeIn" placeholder="e.g. K4MPQ7" autocomplete="off" ' +
+        '<input id="codeIn" placeholder="e.g. K4MPQ7WN" autocomplete="off" ' +
         'style="font-family:var(--mono); letter-spacing:.14em; text-transform:uppercase"></div>' +
         '<div class="actions"><button class="btn" id="codeGo">Open my form</button></div>' +
         (familyCode ? '<p class="hint" style="margin-top:11px">No bris found for that code. ' +
@@ -1847,7 +1877,7 @@ table.honors .step{
       ffield("dob","Date of birth", r.dob, "date") +
       ffield("familyPhone","Your phone", r.familyPhone, "tel") +
       ffield("familyEmail","Your email (optional)", r.familyEmail, "email") +
-    '</div>' +
+    '</div><p class="hint" style="margin-top:6px">Your phone and email go only to your mohel. They are not shown on this page to anyone else who has the link.</p>' +
     '</div><div class="section"><h3>' + (adult ? 'Your parents <span style="text-transform:none;letter-spacing:0">(optional — for the certificate)</span>' : 'The parents') + '</h3><div class="grid2">' +
       ffield("father","Father", r.father) +
       ffield("mother","Mother", r.mother) +
@@ -2030,7 +2060,7 @@ table.honors .step{
   // Once the mohel sends the certificate, the family's link opens it.
   function renderFamilyCert(r){
     var adult = isAdult(r);
-    var pr = r.printRequest;
+    var pr = r.printRequest || (r.printRequested ? { requestedAt: r.printRequested } : null);
     var h = '<div class="family">' +
       '<div class="family-hero"><div class="kicker">Mazel tov</div>' +
       '<h2>' + esc(r.childEnglish || "Your certificate") + '</h2>' +
@@ -2938,7 +2968,7 @@ table.honors .step{
     if (!isAdmin() || !$("invMake")) return;
     if (invites === null) loadInvites();
     $("invMake").addEventListener("click", function(){
-      var code = makeCode() + makeCode().slice(0, 2);
+      var code = makeCode(10);
       var v = { code: code, name: ($("invName").value || "").trim(), phone: ($("invPhone").value || "").trim(),
         plan: "free", createdAt: new Date().toISOString(), createdBy: user.uid, usedBy: "", usedEmail: "", usedAt: "" };
       var data = Object.assign({}, v); delete data.code;
@@ -3346,7 +3376,7 @@ table.honors .step{
     if (!code || user || !coll) return;
     stopAll();
     unsub.push(coll.doc(code).onSnapshot(function(snap){
-      records = snap.exists ? [Object.assign({id: snap.id}, snap.data() || {})] : [];
+      records = snap.exists ? [Object.assign({id: snap.id}, snap.data() || {}, recalledContact(snap.id))] : [];
       render();
     }, function(){ records = []; render(); }));
   }
@@ -3394,10 +3424,24 @@ table.honors .step{
         render();
       }
     }, function(){}));
+    ctColl = db.collection("contacts");
+    unsub.push(ctColl.where("owner", "==", user.uid).onSnapshot(function(snap){
+      contacts = {};
+      snap.docs.forEach(function(d){ contacts[d.id] = d.data() || {}; });
+      records.forEach(function(r){ var c = contacts[r.id]; if (c) PRIVATE.forEach(function(f){ if (f in c) r[f] = c[f]; }); });
+      keepFocus(render);
+    }, function(){}));
     unsub.push(coll.where("owner", "==", user.uid).onSnapshot(function(snap){
+      var moving = [];
       records = snap.docs.map(function(doc){
-        return Object.assign({id:doc.id}, doc.data() || {});
+        var data = doc.data() || {};
+        // older brissen still hold these on the bris itself: move them to the private place
+        if (PRIVATE.some(function(f){ return f in data; })) moving.push(doc.id);
+        var r = Object.assign({id:doc.id}, data), c = contacts[doc.id];
+        if (c) PRIVATE.forEach(function(f){ if (f in c) r[f] = c[f]; });
+        return r;
       });
+      moving.forEach(function(id){ var r = byId(id); if (r) persist(r); });
       if (!selectedId && records.length) selectedId = visible().length ? visible()[0].id : records[0].id;
       keepFocus(render);   // a save shouldn't throw him out of the box he moved to
     }, function(e){
