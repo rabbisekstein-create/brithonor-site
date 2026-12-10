@@ -4,7 +4,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Frank+Ruhl+Libre:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
 :root{
@@ -329,6 +329,23 @@ table.honors .step{
 }
 .chipbtn .n{font-family:var(--mono); font-size:11px; margin-inline-start:3px; opacity:.8}
 
+/* ---------- honor cards ---------- */
+.hcard{position:relative; width:480px; height:672px; background:#F7F3EA; color:#1F1B16; flex:none; overflow:hidden;
+  -webkit-print-color-adjust:exact; print-color-adjust:exact}
+.hcard .b1{position:absolute; inset:24px; border:3px solid #7A2E2E}
+.hcard .b2{position:absolute; inset:32px; border:1px solid #7A2E2E}
+.hcard .ln{position:absolute; left:69px; width:342px; text-align:center; white-space:nowrap}
+.hcard .rl{position:absolute; height:0; border-top:1px solid}
+.cardgrid{display:flex; flex-wrap:wrap; gap:20px}
+.cardbox{display:flex; flex-direction:column; gap:9px}
+.cardscale{width:288px; height:403px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.cardscale .hcard{transform:scale(.6); transform-origin:0 0}
+.namecheck{border:1px solid var(--line-strong); border-radius:8px; padding:14px 16px; margin-bottom:16px; background:var(--surface-2)}
+.namecheck .nc-head{font-weight:500; margin-bottom:8px}
+.namecheck .nc-row{padding:7px 0; border-top:1px solid var(--line)}
+.namecheck .nc-name{font:500 21px "Frank Ruhl Libre", Georgia, serif}
+.namecheck .nc-hon{color:var(--muted); font-size:13px}
+
 /* ---------- printing the certificate ---------- */
 #printArea{display:none}
 @media print{
@@ -344,6 +361,9 @@ table.honors .step{
   #printArea .pk-print tr{break-inside:avoid}
   /* A certificate prints sideways and fills the page, like a framed certificate. */
   @page cert{size:letter landscape; margin:.35in}
+  @page hcard{size:5in 7in; margin:0}
+  #printArea .cardpage{page:hcard; break-after:page; width:5in; height:7in; overflow:hidden}
+  #printArea .cardpage:last-child{break-after:auto}
   #printArea .certwrap{page:cert; overflow:visible}
   #printArea .cert{
     --surface:#FFFFFF; --ink:#1A171B; --muted:#6E6569; --line-strong:#CFC7C8; --gold:#8C6D33;
@@ -1006,6 +1026,13 @@ table.honors .step{
         '<span class="hint" id="honorCount">' + honorCount(r) + '</span>' +
       '</div></div>';
 
+    // The quotes he set in My details travel with the bris, so the family's link shows them too.
+    var pq = profileQuotes();
+    if (JSON.stringify(r.cardQuotes || {}) !== JSON.stringify(pq)){ r.cardQuotes = pq; persist(r); }
+    h += '<div class="section"><h3>Honor cards</h3>' +
+      '<p class="hint" style="margin-bottom:13px">One card for each person with a kibud, sent before the bris. ' +
+      'The parents see the same cards on their link and can send them themselves.</p>' + cardsSection(r, false) + '</div>';
+
     h += '<div class="section"><h3>Certificate wording</h3>' + templateEditor(r) + '</div>';
 
     h += '<div class="section"><h3>Certificate preview</h3>' + certificate(r) +
@@ -1264,6 +1291,395 @@ table.honors .step{
       '"' + dateLimits(type) + ' value="' + esc(value||"") + '"></div>';
   }
 
+  /* ---------- honor cards ---------- */
+  // One card per person with a kibud, sent before the bris (5 × 7 inches, from
+  // the mockup). The same layout draws the preview, the printout and the picture.
+  var CARD_EN = '"EB Garamond","Frank Ruhl Libre",Georgia,serif';
+  var CARD_HE = '"Frank Ruhl Libre","EB Garamond",Georgia,serif';
+  var CARD_COL = {acc:"#7A2E2E", mut:"#6B6155", ink:"#1F1B16"};
+  var CARD_LABEL = {
+    kvatterin:["Kvatterin","קוואטערין"], kvatter:["Kvatter","קוואטער"],
+    kisei:["Kisei shel Eliyahu","כסא של אליהו"], kisei_av:["Kisei shel Eliyahu to the father","מכסא של אליהו לאבי הבן"],
+    sandek:["Sandek","סנדקאות"], sandek_am:["Sandek to the Sandek m'umad","מהסנדק לסנדק מעומד"],
+    amidah:["Sandek m'umad","סנדק מעומד"], asher:["Brachos","ברכות"], krias:["Krias haShem","קריאת השם"],
+    zimun:["Zimun","זימון"]
+  };
+  // The line from the sefarim on each card: the zechus of that kibud, chosen by
+  // the mohel (Dec 10, 2026). He can set his own in My details. Never the kvatter segula.
+  var QUOTE_GROUPS = [
+    {g:"kvatter", l:"Kvatter & Kvatterin"},
+    {g:"kisei",   l:"Kisei shel Eliyahu"},
+    {g:"sandek",  l:"Sandek"},
+    {g:"brachos", l:"Brachos"},
+    {g:"naming",  l:"Krias haShem"},
+    {g:"other",   l:"Everyone else who helps (Sandek m'umad, Zimun, Harachaman...)"}
+  ];
+  var CARD_QUOTES = {
+    kvatter: {t:"כל מצוה שקבלו עליהם בשמחה, כגון מילה, עדיין עושין אותה בשמחה", s:"שבת קל ע״א"},
+    kisei:   {t:"חייך, אין ישראל עושין ברית מילה עד שאתה רואה בעיניך", s:"פרקי דרבי אליעזר פרק כט"},
+    sandek:  {t:"הסנדק כמקטיר קטורת", s:"רמ״א יו״ד סי׳ רסה סעיף יא"},
+    brachos: {t:"גדולה מילה, שאלמלא היא לא ברא הקב״ה את עולמו", s:"נדרים לא ע״ב"},
+    naming:  {t:"מנין ששמא גרים? דאמר קרא: אשר שם שמות בארץ", s:"ברכות ז ע״ב"},
+    other:   {t:"גדול המעשה יותר מן העושה", s:"בבא בתרא ט ע״א"}
+  };
+  var CARD_QGROUP = {kvatterin:"kvatter", kvatter:"kvatter", kisei:"kisei", kisei_av:"kisei",
+    sandek:"sandek", sandek_am:"other", amidah:"other", asher:"brachos", krias:"naming"};
+
+  function profileQuotes(){
+    var q = {};
+    QUOTE_GROUPS.forEach(function(x){
+      var t = String(profile["q_" + x.g] || "").trim();
+      if (t){ q["q_" + x.g] = t; q["qs_" + x.g] = String(profile["qs_" + x.g] || "").trim(); }
+    });
+    return q;
+  }
+  function quoteFor(r, g){
+    var c = r.cardQuotes || {};
+    if (c["q_" + g]) return {t:c["q_" + g], s:c["qs_" + g] || ""};
+    return CARD_QUOTES[g] || CARD_QUOTES.other;
+  }
+
+  // Everyone who gets a card. Someone with two kibudim gets one card naming both.
+  function cardPeople(r){
+    var by = {}, list = [];
+    honorsFor(r).forEach(function(h){
+      fieldsOf(h).forEach(function(f){
+        var name = String((r.honors || {})[f.key] || "").trim().replace(/\s+/g, " ");
+        if (!name) return;
+        var x;
+        if (h === NAMING_COMBINED) x = {en:"Brachos & Krias haShem", he:"ברכות וקריאת השם", q:"naming"};
+        else if (/^harach_/.test(f.key)) x = {en:"Harachaman", he:"הרחמן", sub:(h.label.split("— ")[1] || ""), q:"other"};
+        else if (CARD_LABEL[f.key]) x = {en:CARD_LABEL[f.key][0], he:CARD_LABEL[f.key][1], q:CARD_QGROUP[f.key] || "other"};
+        else x = {en:h.label, he:h.label, q:"other"};
+        if (!by[name]){ by[name] = {name:name, honors:[]}; list.push(by[name]); }
+        by[name].honors.push(x);
+      });
+    });
+    return list;
+  }
+  function cardNamesSig(r){ return JSON.stringify(cardPeople(r).map(function(p){ return p.name; })); }
+  function cardNamesOk(r){ return !!r.cardNamesOk && r.cardNamesOk === cardNamesSig(r); }
+
+  function cardLang(r){ return ["he","lk","yi"].indexOf(r.language) !== -1 ? "he" : "en"; }
+  function cardFromDefault(r, he){
+    if (isAdult(r)) return String((he ? r.childHebrew : r.childEnglish) || "").trim();
+    if (he){
+      var fh = String(r.fatherHebrew || "").trim(), mh = String(r.motherHebrew || "").trim();
+      return fh && mh ? fh + " ו" + mh : (fh || mh);
+    }
+    var fa = String(r.father || "").trim().split(/\s+/).filter(Boolean);
+    var mo = String(r.mother || "").trim().split(/\s+/).filter(Boolean);
+    if (!fa.length) return mo.join(" ");
+    if (!mo.length) return fa.join(" ");
+    var last = fa.length > 1 ? fa[fa.length - 1] : "";
+    if (mo.length === 1 || (last && mo[mo.length - 1] === last))
+      return (last ? fa.slice(0, -1) : fa).join(" ") + " & " + mo[0] + (last ? " " + last : "");
+    return fa.join(" ") + " & " + mo.join(" ");
+  }
+  function hebDateEn(iso){
+    try {
+      var p = new Intl.DateTimeFormat("en-u-ca-hebrew", {day:"numeric", month:"long", year:"numeric", timeZone:"UTC"})
+        .formatToParts(new Date(iso + "T12:00:00Z"));
+      var g = function(t){ var x = p.filter(function(q){ return q.type === t; })[0]; return x ? x.value : ""; };
+      var m = {Heshvan:"Cheshvan", Tishri:"Tishrei", Tamuz:"Tammuz", Tevet:"Teves", Nisan:"Nissan"}[g("month")] || g("month");
+      return g("day") + " " + m + " " + String(g("year")).replace(/\D.*$/, "");
+    } catch (e){ return ""; }
+  }
+  function isHeb(t){ return /[\u0590-\u05FF]/.test(t || ""); }
+
+  function cardBlocks(r, p){
+    var he = cardLang(r) === "he", adult = isAdult(r);
+    var hon = p.honors, one = hon.length === 1;
+    var q = r.cardNoQuote ? null : quoteFor(r, hon[0].q);
+    var dt = r.brisDate ? new Date(r.brisDate + "T12:00:00Z") : null;
+    var dateEn = dt ? dt.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric", year:"numeric", timeZone:"UTC"}) : "";
+    var place = String(r.cardPlace || r.place || "").trim(), time = String(r.brisTime || "").trim();
+    var B = [], b2, b3, b4;
+    var quote = q ? [{t:q.t, he:1, s:17, c:"mut", wrap:1}].concat(q.s ? [{t:q.s, he:1, s:12, c:"mut", gap:3}] : []) : null;
+    if (!he){
+      B.push([{t:"בשעה טובה", he:1, s:20, c:"acc", ls:.02}, {t:p.name, s:32, w:500, wrap:1, gap:24}]);
+      b2 = [{t:"YOU HAVE BEEN HONORED TO BE", s:14, ls:.17, c:"mut"},
+            {t:hon.map(function(x){ return x.en; }).join(" & ").toUpperCase(), s:one ? 45 : 34, w:600, ls:.07, c:"acc", wrap:1, lh:1.12, gap:14}];
+      if (one && hon[0].sub) b2.push({t:hon[0].sub, he:1, s:20, c:"acc", gap:6});
+      b2.push({rule:58, c:"acc", gap:14});
+      b2.push({t: adult ? "at my bris" : "at the bris of our son", s:19, it:1, gap:10});
+      if (!adult && r.cardNaming === "name" && r.childEnglish) b2.push({t:r.childEnglish, s:21, w:500, gap:4});
+      if (!adult && r.cardNaming === "line") b2.push({blank:214, gap:2});
+      B.push(b2);
+      if (quote) B.push(quote);
+      b3 = [];
+      if (dateEn) b3.push({t:dateEn, s:17});
+      if (dt) b3.push({t:hebDateEn(r.brisDate), s:16, c:"mut", gap:4});
+      if (place) b3.push({t:place, s:17, wrap:1, gap:5});
+      if (time) b3.push({t:time, s:17, c:"mut", gap:5});
+      if (b3.length) B.push(b3);
+      var from = String(r.cardFrom || "").trim() || cardFromDefault(r, false);
+      b4 = [{rule:42, c:"mut"}];
+      if (from) b4.push({t:from, s:16, ls:.09, gap:10});
+      if (r.cardShowMohel && r.mohel) b4.push({t:"Mohel: " + r.mohel, s:13, c:"mut", gap:6});
+      B.push(b4);
+    } else {
+      var days = ["יום ראשון","יום שני","יום שלישי","יום רביעי","יום חמישי","יום שישי","שבת קודש"];
+      B.push([{t:"בשעה טובה ומוצלחת", he:1, s:20, c:"acc"}, {t:p.name, he:1, s:30, w:500, wrap:1, gap:22}]);
+      b2 = [{t:"הננו מתכבדים לכבד אתכם בכיבוד", he:1, s:16, c:"mut"},
+            {t:hon.map(function(x){ return x.he; }).join(" ו"), he:1, s:one ? 42 : 32, w:500, c:"acc", wrap:1, lh:1.15, gap:12}];
+      if (one && hon[0].sub) b2.push({t:hon[0].sub, he:1, s:20, c:"acc", gap:6});
+      b2.push({rule:58, c:"acc", gap:14});
+      b2.push({t: adult ? "בברית המילה שלי" : "בברית המילה של בננו", he:1, s:19, gap:10});
+      if (!adult && r.cardNaming === "name" && r.childHebrew) b2.push({t:r.childHebrew, he:1, s:21, w:500, gap:4});
+      if (!adult && r.cardNaming === "line") b2.push({blank:214, gap:2});
+      B.push(b2);
+      if (quote) B.push(quote);
+      b3 = [];
+      if (dt) b3.push({t:days[dt.getUTCDay()] + " " + (r.hebrewDate || hebDate(r.brisDate)), he:1, s:18});
+      if (dateEn) b3.push({t:dateEn.replace(/^[^,]+, /, ""), s:14, c:"mut", gap:4});
+      if (place) b3.push({t:place, he:1, s:17, wrap:1, gap:5});
+      if (time) b3.push({t:time, he:1, s:17, c:"mut", gap:5});
+      if (b3.length) B.push(b3);
+      var fromH = String(r.cardFromHebrew || "").trim() || cardFromDefault(r, true);
+      b4 = [{rule:42, c:"mut"}];
+      if (fromH) b4.push({t:fromH, he:1, s:18, gap:10});
+      if (r.cardShowMohel && (r.mohelHebrew || r.mohel)) b4.push({t:"המוהל: " + (r.mohelHebrew || r.mohel), he:1, s:14, c:"mut", gap:6});
+      B.push(b4);
+    }
+    return B;
+  }
+
+  var cardCtx = null;
+  function cardFont(it, s, txt){
+    return (it.it ? "italic " : "") + (it.w || 400) + " " + s + "px " + (it.he || isHeb(txt) ? CARD_HE : CARD_EN);
+  }
+  function cardTextW(it, s, txt){
+    cardCtx = cardCtx || document.createElement("canvas").getContext("2d");
+    cardCtx.font = cardFont(it, s, txt);
+    return cardCtx.measureText(txt).width + (it.ls || 0) * s * txt.length;
+  }
+  function cardSplit(it, s, txt){
+    var ws = txt.split(" "), best = null;
+    for (var i = 1; i < ws.length; i++){
+      var l = [ws.slice(0, i).join(" "), ws.slice(i).join(" ")];
+      var m = Math.max(cardTextW(it, s, l[0]), cardTextW(it, s, l[1]));
+      if (!best || m < best.m) best = {m:m, l:l};
+    }
+    return best ? best.l : [txt];
+  }
+  function cardFit(it, k){
+    var s = Math.round(it.s * k), min = Math.max(9, Math.round(s * .55)), lines;
+    for (;;){
+      lines = [it.t];
+      if (it.wrap && cardTextW(it, s, it.t) > 342) lines = cardSplit(it, s, it.t);
+      var wide = lines.some(function(l){ return cardTextW(it, s, l) > 342; });
+      if (!wide || s <= min) break;
+      s--;
+    }
+    return {it:it, s:s, lines:lines, lh:s * (it.lh || 1.25), h:lines.length * s * (it.lh || 1.25)};
+  }
+  // Content box of the card: 342 × 522 at (69, 75). Blocks spread top to bottom.
+  function cardLayout(blocks){
+    var k = 1, out, free;
+    for (var n = 0; n < 8; n++){
+      var total = 0;
+      out = blocks.map(function(b){
+        var y = 0, items = b.map(function(it, i){
+          var f = it.rule ? {it:it, h:1} : it.blank ? {it:it, h:26 * k} : cardFit(it, k);
+          f.y = i ? y + (it.gap || 0) * k : 0; y = f.y + f.h; return f;
+        });
+        total += y; return {items:items, h:y};
+      });
+      free = 522 - total;
+      if (free >= 12 * (blocks.length - 1) || k < .6) break;
+      k *= .93;
+    }
+    var gap = blocks.length > 1 ? Math.max(0, free) / (blocks.length - 1) : 0;
+    var y0 = 75 + (blocks.length > 1 ? 0 : Math.max(0, free) / 2);
+    out.forEach(function(b){ b.y = y0; y0 += b.h + gap; });
+    return out;
+  }
+  function cardHtml(r, p){
+    var h = '<div class="hcard"><div class="b1"></div><div class="b2"></div>';
+    cardLayout(cardBlocks(r, p)).forEach(function(b){
+      b.items.forEach(function(f){
+        var it = f.it, top = b.y + f.y;
+        if (it.rule || it.blank){
+          var w = it.rule || it.blank;
+          h += '<div class="rl" style="top:' + (it.blank ? top + f.h : top).toFixed(1) + 'px;left:' + (240 - w / 2) +
+            'px;width:' + w + 'px;border-top-color:' + CARD_COL[it.blank ? "mut" : (it.c || "acc")] + '"></div>';
+          return;
+        }
+        f.lines.forEach(function(l, i){
+          h += '<div class="ln" dir="' + (isHeb(l) ? "rtl" : "ltr") + '" style="top:' + (top + i * f.lh).toFixed(1) +
+            'px;height:' + f.lh.toFixed(1) + 'px;line-height:' + f.lh.toFixed(1) + 'px;font:' + esc(cardFont(it, f.s, l)) +
+            ';color:' + CARD_COL[it.c || "ink"] + ';letter-spacing:' + ((it.ls || 0) * f.s).toFixed(2) + 'px">' + esc(l) + '</div>';
+        });
+      });
+    });
+    return h + '</div>';
+  }
+  function cardCanvas(r, p){
+    var S = 2.5, c = document.createElement("canvas");
+    c.width = 480 * S; c.height = 672 * S;
+    var x = c.getContext("2d");
+    x.scale(S, S);
+    x.fillStyle = "#F7F3EA"; x.fillRect(0, 0, 480, 672);
+    x.strokeStyle = CARD_COL.acc;
+    x.lineWidth = 3; x.strokeRect(25.5, 25.5, 429, 621);
+    x.lineWidth = 1; x.strokeRect(32.5, 32.5, 415, 607);
+    x.textAlign = "center"; x.textBaseline = "middle";
+    cardLayout(cardBlocks(r, p)).forEach(function(b){
+      b.items.forEach(function(f){
+        var it = f.it, top = b.y + f.y;
+        if (it.rule || it.blank){
+          var w = it.rule || it.blank;
+          x.fillStyle = CARD_COL[it.blank ? "mut" : (it.c || "acc")];
+          x.fillRect(240 - w / 2, it.blank ? top + f.h : top, w, 1);
+          return;
+        }
+        f.lines.forEach(function(l, i){
+          x.font = cardFont(it, f.s, l);
+          x.direction = isHeb(l) ? "rtl" : "ltr";
+          if ("letterSpacing" in x) x.letterSpacing = ((it.ls || 0) * f.s) + "px";
+          x.fillStyle = CARD_COL[it.c || "ink"];
+          x.fillText(l, 240, top + i * f.lh + f.lh / 2);
+        });
+      });
+    });
+    return c;
+  }
+  function cardFontsReady(){
+    if (!document.fonts || !document.fonts.load) return Promise.resolve();
+    return Promise.all(['400 20px "EB Garamond"', '500 32px "EB Garamond"', '600 45px "EB Garamond"',
+      'italic 400 19px "EB Garamond"', '400 20px "Frank Ruhl Libre"', '500 32px "Frank Ruhl Libre"']
+      .map(function(f){ return document.fonts.load(f); })).then(null, function(){});
+  }
+  // Measuring needs the card fonts; redraw once they have arrived.
+  cardFontsReady().then(function(){ setTimeout(function(){ try { keepFocus(render); } catch (e){} }, 0); });
+
+  function cardFileName(p){ return "Honor card - " + p.name.replace(/[\\\/:*?"<>|]/g, "").slice(0, 60) + ".png"; }
+  // The note that goes with the card, in the parents' voice.
+  function cardMessage(r, p){
+    var he = cardLang(r) === "he", adult = isAdult(r);
+    var dt = r.brisDate ? new Date(r.brisDate + "T12:00:00Z") : null;
+    var when = dt ? dt.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric", timeZone:"UTC"}) : "";
+    var place = String(r.cardPlace || r.place || "").trim(), time = String(r.brisTime || "").trim();
+    if (he){
+      var from = String(r.cardFromHebrew || "").trim() || cardFromDefault(r, true);
+      return "לכבוד " + p.name + "\n\nבשעה טובה ומוצלחת! הננו מתכבדים לכבד אתכם בכיבוד " +
+        p.honors.map(function(x){ return x.he + (x.sub ? " (" + x.sub + ")" : ""); }).join(" ו") +
+        (adult ? " בברית המילה שלי" : " בברית המילה של בננו") +
+        (dt ? ", " + (r.hebrewDate || hebDate(r.brisDate)) : "") + (place ? ", " + place : "") + (time ? ", " + time : "") +
+        ".\n\nהכרטיס מצורף." + (from ? "\n\n" + from : "");
+    }
+    var fromE = String(r.cardFrom || "").trim() || cardFromDefault(r, false);
+    return "Dear " + p.name + ",\n\nIt would be our honor if you would be " +
+      p.honors.map(function(x){ return x.en + (x.sub ? " (" + x.sub + ")" : ""); }).join(" & ") +
+      (adult ? " at my bris" : " at the bris of our son") +
+      (when ? ", " + when : "") + (place ? ", at " + place : "") + (time ? ", " + time : "") +
+      ".\n\nYour card is attached." + (fromE ? "\n\n" + fromE : "");
+  }
+  function canShareFiles(){
+    try { return !!(navigator.canShare && navigator.canShare({files:[new File(["x"], "x.png", {type:"image/png"})]})); }
+    catch (e){ return false; }
+  }
+  // how: "wa" or "mail". On a phone the share menu opens with the card picture and
+  // the note (they pick WhatsApp, Gmail...). On a computer the picture is saved and
+  // WhatsApp or the email program opens with the note, ready to attach it.
+  function sendCard(r, p, how){
+    var msg = cardMessage(r, p), share = canShareFiles();
+    var win = (!share && how === "wa") ? window.open("about:blank", "_blank") : null;
+    cardFontsReady().then(function(){
+      cardCanvas(r, p).toBlob(function(blob){
+        var file = new File([blob], cardFileName(p), {type:"image/png"});
+        if (share){
+          navigator.share({files:[file], text:msg, title:"An honor at the bris"}).catch(function(){});
+          return;
+        }
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob); a.download = file.name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+        if (how === "wa"){
+          var u = "https://wa.me/?text=" + encodeURIComponent(msg);
+          if (win) win.location.href = u; else window.open(u, "_blank");
+          toast("The card picture was saved. In WhatsApp, choose the person and attach it.");
+        } else if (how === "mail"){
+          location.href = "mailto:?subject=" + encodeURIComponent(cardLang(r) === "he" ? "כיבוד בברית המילה" : "An honor at the bris") +
+            "&body=" + encodeURIComponent(msg);
+          toast("The card picture was saved. Attach it to the email.");
+        } else toast("The card picture was saved.");
+      }, "image/png");
+    });
+  }
+  function printCards(r, ps){
+    cardFontsReady().then(function(){
+      printHtml(ps.map(function(p){ return '<div class="cardpage">' + cardHtml(r, p) + '</div>'; }).join(""));
+    });
+  }
+  function cardAction(r, act, i){
+    var ps = cardPeople(r);
+    if (act === "cardprintall") printCards(r, ps);
+    else if (!ps[i]) return;
+    else if (act === "cardprint") printCards(r, [ps[i]]);
+    else sendCard(r, ps[i], act === "cardwa" ? "wa" : act === "cardmail" ? "mail" : "");
+  }
+
+  // fam: shown on the family's own link (no time or place settings there).
+  function cardsSection(r, fam){
+    var ps = cardPeople(r), ok = ps.length && cardNamesOk(r);
+    var F = fam ? ffield : field, pre = fam ? "ff_" : "f_";
+    var btn = function(act, i){ return (fam ? 'data-fcard="' : 'data-act="') + act + '"' + (i == null ? '' : ' data-i="' + i + '"'); };
+    var h = '<div class="grid2">';
+    if (!fam){
+      h += field("brisTime", "Time of the bris (e.g. 9:30 in the morning)", r.brisTime) +
+        field("cardPlace", "Place on the cards (blank: " + (r.place || "the place above") + ")", r.cardPlace);
+    }
+    h += F("cardFrom", "From, in English" + (fam ? "" : " (blank: " + (cardFromDefault(r, false) || "the parents") + ")"),
+           fam ? (r.cardFrom || cardFromDefault(r, false)) : r.cardFrom) +
+      F("cardFromHebrew", "From, in Hebrew" + (fam ? "" : " (blank: " + (cardFromDefault(r, true) || "the parents") + ")"),
+           fam ? (r.cardFromHebrew || cardFromDefault(r, true)) : r.cardFromHebrew);
+    if (!isAdult(r)){
+      h += '<div class="field"><label for="' + pre + 'cardNaming">The baby’s name on the cards</label>' +
+        '<select id="' + pre + 'cardNaming" data-field="cardNaming">' +
+        [["", "Not on the cards (it isn’t public before the bris)"], ["line", "A blank line, to write it in by hand"], ["name", "Print his name"]]
+          .map(function(o){ return '<option value="' + o[0] + '"' + ((r.cardNaming || "") === o[0] ? " selected" : "") + '>' + esc(o[1]) + '</option>'; }).join("") +
+        '</select></div>';
+    }
+    if (!fam){
+      h += '<div class="field"><label for="f_language">Language of the cards</label><select id="f_language" data-field="language">' +
+        LANGUAGES.map(function(L){ return '<option value="' + L.v + '"' + (r.language === L.v ? " selected" : "") + '>' + esc(L.l) + '</option>'; }).join("") +
+        '</select></div>';
+    }
+    h += '</div><div style="display:grid; gap:8px; margin-bottom:14px">' +
+      '<label class="check"><input type="checkbox" ' + (fam ? 'id="cardQuoteOn"' : 'data-checkoff="cardNoQuote"') + (r.cardNoQuote ? '' : ' checked') + '>' +
+        '<span>Add a line from the sefarim to each card, about that kibud</span></label>' +
+      (fam ? '' : '<label class="check"><input type="checkbox" data-check="cardShowMohel"' + (r.cardShowMohel ? ' checked' : '') + '>' +
+        '<span>Show my name on the cards</span></label>') +
+      '</div>';
+    if (!ps.length) return h + '<p class="hint">The cards appear here once names are filled in for the kibudim' + (fam ? ' and saved' : '') + '.</p>';
+
+    h += '<div class="namecheck"><div class="nc-head">' + (ok
+        ? '✓ The spelling of the names was checked.'
+        : 'Before the cards are made, check that every name is spelled exactly right. A misspelled name on a card is remembered.') + '</div>' +
+      ps.map(function(p){
+        return '<div class="nc-row"><div class="nc-name" dir="auto">' + esc(p.name) + '</div>' +
+          '<div class="nc-hon">' + esc(p.honors.map(function(x){ return x.en + (x.sub ? " — " + x.sub : ""); }).join(" · ")) + '</div></div>';
+      }).join("") +
+      (ok ? '' : '<div class="actions" style="margin-top:12px; align-items:center">' +
+        '<button class="btn small" ' + (fam ? 'id="cardsOk"' : 'data-act="cardok"') + '>The names are spelled right</button>' +
+        '<span class="hint">' + (fam ? 'To fix a name, change it above and press save.' : 'To fix a name, change it in the Kibudim table.') + '</span></div>') +
+      '</div>';
+    if (!ok) return h;
+    return h + '<div class="actions" style="margin:4px 0 14px; align-items:center">' +
+        '<button class="btn ghost small" ' + btn("cardprintall") + '>Print all the cards</button>' +
+        '<span class="hint">' + ps.length + (ps.length === 1 ? ' card' : ' cards') + ' · 5 × 7 inches · each goes with a short note in your name</span></div>' +
+      '<div class="cardgrid">' + ps.map(function(p, i){
+        return '<div class="cardbox"><div class="cardscale">' + cardHtml(r, p) + '</div>' +
+          '<div class="actions"><button class="btn small" ' + btn("cardwa", i) + '>WhatsApp</button>' +
+          '<button class="btn small" ' + btn("cardmail", i) + '>Email</button>' +
+          '<button class="btn ghost small" ' + btn("cardsend", i) + '>Save picture</button>' +
+          '<button class="btn ghost small" ' + btn("cardprint", i) + '>Print</button></div></div>';
+      }).join("") + '</div>';
+  }
+
   /* ---------- family form ---------- */
   function renderFamily(){
     var r = familyCode ? byCode(familyCode) : null;
@@ -1396,9 +1812,37 @@ table.honors .step{
       (dl ? '<button class="btn ghost" id="familyPdf">Download the list to print</button>' : '') +
       '<button class="btn ghost" id="familyBack">Use a different code</button></div></div></div>';
 
+    if (r.brisDate){
+      h += '<div class="panel" style="margin-top:18px"><div class="section"><h3>Your honor cards</h3>' +
+        '<p class="hint" style="margin-bottom:13px">A card for each person you are honoring, to send before the bris. ' +
+        'Changes you make above show here once you press save.</p>' + cardsSection(r, true) + '</div></div>';
+    }
+
     $("viewFamily").innerHTML = h + '</div>';
 
     $("familyBack").addEventListener("click", function(){ familyCode = ""; renderFamily(); });
+
+    var okBtn = $("cardsOk");
+    if (okBtn) okBtn.addEventListener("click", function(){
+      var rec = byCode(familyCode); if (!rec) return;
+      captureFamilyInputs(rec);
+      rec.cardNamesOk = cardNamesSig(rec);
+      persist(rec); render();
+      toast("Thank you. Your cards are ready.");
+    });
+    var qOn = $("cardQuoteOn");
+    if (qOn) qOn.addEventListener("change", function(){
+      var rec = byCode(familyCode); if (!rec) return;
+      captureFamilyInputs(rec);
+      rec.cardNoQuote = !qOn.checked;
+      persist(rec); render();
+    });
+    $("viewFamily").querySelectorAll("[data-fcard]").forEach(function(b){
+      b.addEventListener("click", function(){
+        var rec = byCode(familyCode); if (!rec) return;
+        cardAction(rec, b.getAttribute("data-fcard"), +b.getAttribute("data-i"));
+      });
+    });
 
     var addBtn = $("addCustom");
     if (addBtn) addBtn.addEventListener("click", function(){
@@ -1544,6 +1988,17 @@ table.honors .step{
         pfield("nameHebrew","Your name in Hebrew (for the certificate)", profile.nameHebrew) +
       '</div>' +
       pfield("place","Usual place of the bris (as printed)", profile.place) +
+      '<h3 style="margin-top:22px">A line from the sefarim on the honor cards</h3>' +
+      '<p class="hint" style="margin-bottom:13px">Each card can carry a short line about the greatness of that kibud. ' +
+      'Write your own, with where it is from; leave a box empty to use the line shown in it. ' +
+      'You or the parents can leave the line off any bris.</p>' +
+      QUOTE_GROUPS.map(function(x){
+        return '<div class="grid2" style="grid-template-columns:2fr 1fr">' +
+          '<div class="field"><label for="p_q_' + x.g + '">' + esc(x.l) + '</label>' +
+          '<input id="p_q_' + x.g + '" data-p="q_' + x.g + '" dir="rtl" placeholder="' + esc(CARD_QUOTES[x.g].t) + '" value="' + esc(profile["q_" + x.g] || "") + '"></div>' +
+          '<div class="field"><label for="p_qs_' + x.g + '">From</label>' +
+          '<input id="p_qs_' + x.g + '" data-p="qs_' + x.g + '" dir="rtl" placeholder="' + esc(CARD_QUOTES[x.g].s) + '" value="' + esc(profile["qs_" + x.g] || "") + '"></div></div>';
+      }).join("") +
       '<div class="actions"><button class="btn" id="saveProfile">Save my details</button></div>' +
       '</div></div></div>';
 
@@ -1950,6 +2405,8 @@ table.honors .step{
     if (!btn) return;
     var r = byId(selectedId); if (!r) return;
     var act = btn.getAttribute("data-act");
+    if (act === "cardok"){ r.cardNamesOk = cardNamesSig(r); persist(r); keepFocus(render); toast("Names checked. The cards are ready."); return; }
+    if (/^card(send|wa|mail|print|printall)$/.test(act)){ cardAction(r, act, +btn.getAttribute("data-i")); return; }
 
     if (act === "copy"){
       var done = function(){ toast("Link copied — " + familyLink(r)); };
@@ -2042,6 +2499,12 @@ table.honors .step{
     if (e.target && e.target.id === "tplSel"){
       var rr = byId(selectedId);
       if (rr){ rr.templateId = e.target.value; persist(rr); render(); }
+      return;
+    }
+    if (e.target && e.target.hasAttribute("data-checkoff")){   // a box that is on unless turned off
+      var ro = byId(selectedId); if (!ro) return;
+      ro[e.target.getAttribute("data-checkoff")] = !e.target.checked;
+      persist(ro); keepFocus(render);
       return;
     }
     if (e.target && e.target.hasAttribute("data-check")){
