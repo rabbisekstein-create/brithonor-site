@@ -1546,13 +1546,13 @@ table.honors .step{
     {g:"Child",    k:"childEnglish",l:"English name", s:1},
     {g:"Child",    k:"childHebrew", l:"Hebrew name", s:1},
     {g:"Child",    k:"dob",         l:"Date of birth", t:"date", s:1},
-    {g:"Child",    k:"birthTime",   l:"Time of birth", t:"time", baby:1},
+    {g:"Child",    k:"birthTime",   l:"Time of birth", t:"time", baby:1, sched:1},
     {g:"Child",    k:"hebrewDob",   l:"Hebrew date of birth", s:1},
     {g:"Child",    k:"bornAtNight", l:"Born at night (after sunset). The Hebrew date of birth is the next day.", t:"check", s:1},
-    {g:"Child",    k:"bornAt",      l:"Born at (weeks, how he was born)", baby:1},
-    {g:"Child",    k:"birthWeight", l:"Birth weight", baby:1},
-    {g:"Child",    k:"weightBefore",l:"Weight before the bris (and date)", baby:1},
-    {g:"Child",    k:"pediatrician",l:"Last pediatrician visit", t:"date", baby:1},
+    {g:"Child",    k:"bornAt",      l:"Born at (weeks, how he was born)", baby:1, sched:1},
+    {g:"Child",    k:"birthWeight", l:"Birth weight", baby:1, sched:1},
+    {g:"Child",    k:"weightBefore",l:"Weight before the bris (and date)", baby:1, sched:1},
+    {g:"Child",    k:"pediatrician",l:"Last pediatrician visit", t:"date", baby:1, sched:1},
     {g:"Family",   k:"father",      l:"Father", s:1},
     {g:"Family",   k:"fatherHebrew",l:"Father — Hebrew name", s:1},
     {g:"Family",   k:"mother",      l:"Mother", s:1},
@@ -1693,7 +1693,11 @@ table.honors .step{
     var groups = [];
     PK_FIELDS.forEach(function(f){ if (groups.indexOf(f.g) === -1) groups.push(f.g); });
     groups.forEach(function(g){
-      var fs = PK_FIELDS.filter(function(f){ return f.g === g && (baby || !f.baby); });
+      // Birth details for planning the bris (time, weights, pediatrician) are not
+      // asked for a bris from the past, unless one was already filled in.
+      var fs = PK_FIELDS.filter(function(f){
+        return f.g === g && (baby || !f.baby) && !(f.sched && !row.bris && !pkGet(row, f.k));
+      });
       var title = g === "Child" ? (baby ? "The baby" : "Him") : g;
       h += '<div class="section"><h3>' + esc(title) + '</h3><div class="grid2">' +
         fs.filter(function(f){ return f.t !== "area" && f.t !== "url" && f.t !== "check"; }).map(function(f){ return pkField(row, f); }).join("") +
