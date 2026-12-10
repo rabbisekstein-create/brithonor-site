@@ -253,6 +253,13 @@ table.honors .step{
   gap:18px; font-family:var(--ui); font-size:12.5px; color:var(--muted); flex-wrap:wrap;
 }
 .cert .sigline{border-top:1px solid var(--line-strong); padding-top:5px; min-width:220px; margin-top:34px; text-align:center}
+.join-card{max-width:520px; margin:40px auto; text-align:center}
+.join-card h2{font-family:var(--serif, Georgia, serif); font-weight:500; font-size:30px; margin:0 0 10px}
+.join-card .codein{font:600 22px/1 ui-monospace, Consolas, monospace; letter-spacing:.18em; text-align:center; text-transform:uppercase; max-width:280px; margin:6px auto 14px; display:block}
+.inv{border:1px solid var(--line); border-radius:8px; padding:10px 14px; margin-bottom:8px; display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; justify-content:space-between}
+.inv .who{font-weight:600}
+.inv .st{font-size:13px; color:var(--mut, #6B6155)}
+.inv code{font-size:14px; letter-spacing:.1em}
 .sigpreview{display:inline-block; border:1px solid var(--line); border-radius:6px; padding:10px 18px; background:#fff; margin-bottom:10px}
 .sigpreview img{display:block; max-height:80px; max-width:320px}
 .cert .sigbox .sigimg{display:block; max-width:240px; max-height:62px; margin:0 auto -4px}
@@ -467,6 +474,9 @@ table.honors .step{
 
   <!-- ============ MOHEL PROFILE ============ -->
   <div id="viewMe" hidden></div>
+
+  <!-- ============ JOIN WITH AN INVITATION ============ -->
+  <div id="viewJoin" hidden></div>
 
   <!-- ============ PINKES (the mohel's own record; families never see it) ============ -->
   <div id="viewPinkes" hidden>
@@ -701,6 +711,13 @@ table.honors .step{
   var query = "";
   var view = "work";
   var familyCode = "";
+  // Invitations: he makes a code for a colleague; the colleague signs in with
+  // Google and enters it, and gets his own private workspace (free for now).
+  var ADMIN_EMAILS = ["rabbisekstein@bris-milah.com"];
+  var inviteParam = "";
+  try { inviteParam = (new URLSearchParams(location.search).get("invite") || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); } catch (e) {}
+  var joinNeeded = false, invites = null;
+  function isAdmin(){ return !!(user && user.email && ADMIN_EMAILS.indexOf(String(user.email).toLowerCase()) >= 0); }
 
   var $ = function(id){ return document.getElementById(id); };
   var esc = function(s){
@@ -2119,7 +2136,9 @@ table.honors .step{
       (profile.signature ? '<label class="check" style="margin-bottom:14px"><input type="checkbox" id="autoSign"' + (profile.autoSign !== false ? ' checked' : '') + '>' +
         '<span>Sign every certificate with it automatically</span></label>' : '') +
       '<div class="actions"><button class="btn" id="saveProfile">Save my details</button></div>' +
+      invitesHtml() +
       '</div></div></div>';
+    wireInvites();
 
     var saveSig = function(msg){ if (pdoc) pdoc.set(profile).catch(function(){ toast("Could not save your details"); }); renderProfile(); toast(msg); };
     $("sigPick").addEventListener("click", function(){ $("sigFile").click(); });
@@ -2833,8 +2852,135 @@ table.honors .step{
   });
   enterMovesOn($("pkDetail"));
 
+  /* ---------- joining with an invitation ---------- */
+  function renderJoin(){
+    if (!user){
+      $("viewJoin").innerHTML = '<div class="panel join-card"><div class="section">' +
+        '<h2>Welcome to Brit Honor</h2>' +
+        '<p class="hint" style="margin-bottom:16px">You have been invited to use it for your own families, free. ' +
+        'Honor cards for every kibud, the signed certificate, and your own private pinkes.</p>' +
+        '<p class="hint" style="margin-bottom:6px">Your invitation code</p><div class="codein">' + esc(inviteParam) + '</div>' +
+        '<button class="btn" id="joinSignIn">Sign in with Google to start</button>' +
+        '<p class="hint" style="margin-top:14px">Your brissen and your pinkes are yours alone. No one else can see them.</p>' +
+        '</div></div>';
+      $("joinSignIn").addEventListener("click", function(){ if ($("signIn")) $("signIn").click(); });
+      return;
+    }
+    $("viewJoin").innerHTML = '<div class="panel join-card"><div class="section">' +
+      '<h2>Enter your invitation code</h2>' +
+      '<p class="hint" style="margin-bottom:12px">You are signed in as ' + esc(user.email || "") + '. ' +
+      'This account is not set up as a mohel yet. With the code a colleague sent you, it will be.</p>' +
+      '<label for="joinCode" class="hint">Invitation code</label>' +
+      '<input id="joinCode" class="codein" maxlength="12" autocomplete="off" value="' + esc(inviteParam) + '">' +
+      '<button class="btn" id="joinGo">Join</button>' +
+      '<p class="hint" style="margin-top:14px">No code? Ask the mohel who told you about Brit Honor, or sign out and use another account.</p>' +
+      '</div></div>';
+    $("joinGo").addEventListener("click", function(){ redeemInvite($("joinCode").value); });
+    $("joinCode").addEventListener("keydown", function(e){ if (e.key === "Enter") redeemInvite(this.value); });
+  }
+
+  function redeemInvite(code){
+    code = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (!code || !db || !user){ toast("Type the code you were sent"); return; }
+    var now = new Date().toISOString(), b = db.batch();
+    b.set(db.collection("members").doc(user.uid), { email: user.email || "", name: user.displayName || "",
+      invite: code, plan: "free", active: true, joinedAt: now });
+    b.update(db.collection("invites").doc(code), { usedBy: user.uid, usedEmail: user.email || "", usedAt: now });
+    $("joinGo").disabled = true;
+    b.commit().then(function(){
+      toast("Welcome! Setting up your workspace");
+      setTimeout(function(){ location.replace(location.pathname); }, 700);
+    }).catch(function(){
+      $("joinGo").disabled = false;
+      toast("That code is not right, or it was already used");
+    });
+  }
+
+  /* ---------- inviting a colleague (only for him) ---------- */
+  function inviteLink(code){ return location.origin + location.pathname.replace(/index\.html$/, "") + "?invite=" + code; }
+  function inviteMessage(v){
+    return "Shalom" + (v.name ? " " + v.name : "") + "! I would like you to try Brit Honor, the honor cards and bris certificates I give my families. " +
+      "It is free for you. Open this link, sign in with Google, and you are in:\n" + inviteLink(v.code) +
+      "\n\nI would love to hear what you think." + (profile.name ? "\n" + profile.name : "");
+  }
+  function invitesHtml(){
+    if (!isAdmin()) return "";
+    var list = invites === null ? '<p class="hint">Loading…</p>' :
+      !invites.length ? '<p class="hint">No invitations yet.</p>' :
+      invites.map(function(v){
+        var st = v.usedBy ? "Joined " + fmtDate(String(v.usedAt || "").slice(0, 10)) + (v.usedEmail ? " · " + v.usedEmail : "") +
+          (v.off ? " · access turned off" : "") : "Not used yet";
+        return '<div class="inv"><div><div class="who">' + esc(v.name || "(no name)") + '</div>' +
+          '<div class="st"><code>' + esc(v.code) + '</code> · ' + esc(st) + '</div></div><div class="actions" style="margin:0">' +
+          (!v.usedBy ? '<button class="btn ghost small" data-inv="wa" data-code="' + esc(v.code) + '">WhatsApp</button>' +
+            '<button class="btn ghost small" data-inv="copy" data-code="' + esc(v.code) + '">Copy the message</button>' +
+            '<button class="btn ghost small" data-inv="del" data-code="' + esc(v.code) + '">Cancel</button>'
+          : '<button class="btn ghost small" data-inv="' + (v.off ? "on" : "off") + '" data-code="' + esc(v.code) + '">' + (v.off ? "Turn access back on" : "Turn off access") + '</button>') +
+          '</div></div>';
+      }).join("");
+    return '<h3 style="margin-top:22px">Invite a colleague</h3>' +
+      '<p class="hint" style="margin-bottom:10px">Each invitation is a code for one mohel, free. He signs in with Google, enters it, and gets his own workspace and pinkes. ' +
+      'He sees only his own brissen, and you do not see his.</p>' +
+      '<div class="grid2"><div class="field"><label for="invName">His name</label><input id="invName" placeholder="R’ Moshe Katz"></div>' +
+      '<div class="field"><label for="invPhone">His phone (for WhatsApp, optional)</label><input id="invPhone" type="tel"></div></div>' +
+      '<div class="actions" style="margin-bottom:12px"><button class="btn ghost small" id="invMake">Make an invitation</button></div>' +
+      '<div id="invList">' + list + '</div>';
+  }
+  function loadInvites(){
+    if (!isAdmin() || !db) return;
+    db.collection("invites").get().then(function(snap){
+      invites = snap.docs.map(function(d){ return Object.assign({ code: d.id }, d.data() || {}); })
+        .sort(function(a, b){ return String(b.createdAt || "").localeCompare(String(a.createdAt || "")); });
+      if (view === "me" && $("invList")) renderProfile();
+    }).catch(function(){ invites = []; if (view === "me" && $("invList")) renderProfile(); });
+  }
+  function wireInvites(){
+    if (!isAdmin() || !$("invMake")) return;
+    if (invites === null) loadInvites();
+    $("invMake").addEventListener("click", function(){
+      var code = makeCode() + makeCode().slice(0, 2);
+      var v = { code: code, name: ($("invName").value || "").trim(), phone: ($("invPhone").value || "").trim(),
+        plan: "free", createdAt: new Date().toISOString(), createdBy: user.uid, usedBy: "", usedEmail: "", usedAt: "" };
+      var data = Object.assign({}, v); delete data.code;
+      db.collection("invites").doc(code).set(data).then(function(){
+        invites = [v].concat(invites || []); renderProfile(); toast("Invitation " + code + " made");
+      }).catch(function(){ toast("Could not make the invitation"); });
+    });
+    $("invList").addEventListener("click", function(e){
+      var b = e.target.closest("[data-inv]"); if (!b) return;
+      var code = b.getAttribute("data-code"), act = b.getAttribute("data-inv");
+      var v = (invites || []).filter(function(x){ return x.code === code; })[0]; if (!v) return;
+      if (act === "wa"){
+        var ph = String(v.phone || "").replace(/[^0-9]/g, ""); if (ph.length === 10) ph = "1" + ph;
+        window.open("https://wa.me/" + ph + "?text=" + encodeURIComponent(inviteMessage(v)), "_blank");
+      } else if (act === "copy"){
+        (navigator.clipboard ? navigator.clipboard.writeText(inviteMessage(v)) : Promise.reject()).then(function(){ toast("Copied"); }, function(){ toast("Could not copy"); });
+      } else if (act === "del"){
+        db.collection("invites").doc(code).delete().then(function(){
+          invites = invites.filter(function(x){ return x.code !== code; }); renderProfile(); toast("Invitation cancelled");
+        }).catch(function(){ toast("Could not cancel it"); });
+      } else if (act === "off" || act === "on"){
+        var on = act === "on", batch = db.batch();
+        batch.update(db.collection("members").doc(v.usedBy), { active: on });
+        batch.update(db.collection("invites").doc(code), { off: !on });
+        batch.commit().then(function(){ v.off = !on; renderProfile(); toast(on ? "Access turned back on" : "Access turned off"); })
+          .catch(function(){ toast("Could not change it"); });
+      }
+    });
+  }
+
   /* ---------- render ---------- */
   function render(){
+    var joining = (user && joinNeeded) || (!user && inviteParam && !familyCode);
+    $("viewJoin").hidden = !joining;
+    if (joining){
+      ["viewWork","viewFamily","viewMe","viewPinkes"].forEach(function(id){ $(id).hidden = true; });
+      $("tabWork").parentNode.hidden = true;
+      $("signIn").hidden = true;
+      $("signOut").hidden = !user;
+      renderJoin();
+      return;
+    }
     var mohel = !!user;
     if (!mohel) view = "family";
     $("tabWork").parentNode.hidden = !mohel;
@@ -3215,7 +3361,7 @@ table.honors .step{
 
   auth.onAuthStateChanged(function(u){
     stopAll(); records = []; selectedId = null;
-    user = u || null;
+    user = u || null; joinNeeded = false; invites = null;
     if (!user){
       profile = { practice:"", name:"", nameHebrew:"", place:"", phone:"" };
       $("practiceName").textContent = "";
@@ -3225,6 +3371,7 @@ table.honors .step{
       return;
     }
     if (!familyCode) view = "work";
+    if (inviteParam && !joinNeeded){ try { history.replaceState(null, "", location.pathname); } catch (e) {} }
     pdoc = db.collection("mohalim").doc(user.uid);
     tdoc = pdoc.collection("settings").doc("certificate");
     pcoll = pdoc.collection("pinkes");
@@ -3255,8 +3402,7 @@ table.honors .step{
       keepFocus(render);   // a save shouldn't throw him out of the box he moved to
     }, function(e){
       if (e && e.code === "permission-denied"){
-        toast("This account is not set up as a mohel");
-        auth.signOut();
+        stopAll(); records = []; joinNeeded = true; render();
       } else { $("offlineBar").hidden = false; }
     }));
     render();
