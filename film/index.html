@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brit Honor — the film</title>
+<meta name="claude:search" content="A short self-playing animated film, about a minute and a half, showing how a mohel's honor service works: the parents' call, one link, planning the kibudim, honor cards sent by WhatsApp, the signed certificate with every honoree, the pinkes and mazel tov reminders. Plays on its own with captions, a progress bar and spoken narration, like an explainer video.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Frank+Ruhl+Libre:wght@400;500;700&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm and festive, like a simcha film; few words, large.
+   IDEA: a short explainer film that plays itself, one step per scene.
+   PICTURE: the real objects: the parents' phone, the kibudim, the honor card, the signed certificate.
+   COLOUR and TYPE: deep wine stage, cream paper objects, gold for the certificate; EB Garamond, Frank Ruhl Libre for Hebrew, Public Sans for the interface.
+   LAYOUT: a 16:9 stage; caption left, the object right; progress bar and controls underneath. */
+:root{color-scheme:light dark;--bg:light-dark(#EFE6D4,#14110E);--ink:light-dark(#1F1B16,#F3ECDF);--stage:#3A1518;--stage2:#521E22;
+  --cream:#F7F3EA;--paper:#FFFDF8;--wine:#7A2E2E;--gold:#B08A43;--mut:#6B6155;--dark:#1F1B16;--wa:#DCF8C6;
+  --serif:"EB Garamond",Georgia,serif;--heb:"Frank Ruhl Libre",Georgia,serif;--ui:"Public Sans",Arial,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--ui);overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(12px,3vw,32px) max(3vw,10px)}
+.stage{position:relative;aspect-ratio:16/9;width:100%;border-radius:14px;overflow:hidden;container-type:inline-size;
+  background:radial-gradient(120% 90% at 75% 40%,var(--stage2),var(--stage) 70%);box-shadow:0 20px 60px rgba(31,27,22,.35);cursor:pointer}
+.scene{position:absolute;inset:0;display:grid;grid-template-columns:38% 62%;align-items:center;padding:0 5cqw;opacity:0;visibility:hidden;transition:opacity .6s,visibility .6s}
+.scene.on{opacity:1;visibility:visible}
+.cap{color:var(--cream);padding-right:3cqw}
+.cap .k{font-size:1.5cqw;letter-spacing:.2em;text-transform:uppercase;color:#D9B98A;margin:0 0 1.4cqw;font-weight:600}
+.cap h2{font:500 4.2cqw/1.08 var(--serif);margin:0;text-wrap:balance}
+.cap p{font-size:1.75cqw;line-height:1.45;color:#EADBD0;margin:1.6cqw 0 0;text-wrap:pretty}
+.vis{position:relative;height:100%;display:flex;align-items:center;justify-content:center}
+.full{grid-template-columns:1fr;text-align:center}
+.full .cap{padding:0}
+/* arrivals: each .a plays when its scene is on */
+.on .a{animation:rise .8s cubic-bezier(.2,.7,.2,1) both;animation-delay:var(--d,0s)}
+.on .f{animation:fade .8s ease both;animation-delay:var(--d,0s)}
+.on .pop{animation:pop .5s cubic-bezier(.3,1.5,.5,1) both;animation-delay:var(--d,0s)}
+@keyframes rise{from{opacity:0;transform:translateY(3cqw)}}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{opacity:0;transform:scale(.6)}}
+/* phone */
+.phone{width:24cqw;height:44cqw;max-height:92%;background:#111;border-radius:3cqw;padding:1cqw;box-shadow:0 2cqw 4cqw rgba(0,0,0,.4)}
+.screen{height:100%;background:#ECE5DD;border-radius:2.2cqw;overflow:hidden;display:flex;flex-direction:column}
+.bar{background:#075E54;color:#fff;font-size:1.4cqw;padding:1.6cqw 1.4cqw 1cqw;font-weight:600}
+.chat{flex:1;padding:1.2cqw;display:flex;flex-direction:column;gap:.9cqw;justify-content:flex-end}
+.bub{background:#fff;border-radius:1cqw;padding:.9cqw 1.1cqw;font-size:1.3cqw;line-height:1.35;color:#111;max-width:88%;box-shadow:0 .1cqw .2cqw rgba(0,0,0,.15)}
+.bub.me{background:var(--wa);align-self:flex-end}
+.bub .lnk{color:#1A73C9;font-weight:600}
+.ring{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;background:linear-gradient(#2B3A4A,#101820);color:#fff;gap:1.2cqw}
+.ring .av{width:9cqw;height:9cqw;border-radius:50%;background:#5A6B7C;display:grid;place-items:center;font:600 3.4cqw var(--ui)}
+.ring .said{background:rgba(255,255,255,.14);border-radius:1cqw;padding:.8cqw 1.1cqw;font-size:1.3cqw;line-height:1.35;max-width:84%;text-align:center}
+.ring .said.me{background:rgba(220,248,198,.25)}
+.ring .st{display:grid;justify-items:center;white-space:nowrap}.ring .st span{grid-area:1/1}
+.on .gone{animation:gone .3s ease forwards;animation-delay:var(--d,0s)}
+@keyframes gone{to{opacity:0}}
+.ring .nm{font-size:2cqw}.ring .st{font-size:1.3cqw;opacity:.75}
+.on .pulse{animation:pulse 1.2s ease-in-out 3}
+.on .phone.ringing{animation:buzz 1.4s ease-in-out 2;animation-delay:.15s}
+.on .vis.slide{animation:slide 3.4s ease-in-out both}
+@keyframes slide{0%,78%{transform:translateX(-17cqw) scale(1.06)}100%{transform:none}}
+@keyframes buzz{0%,70%,100%{transform:rotate(0)}5%,15%,25%,35%,45%,55%{transform:rotate(-2.5deg)}10%,20%,30%,40%,50%,60%{transform:rotate(2.5deg)}}
+@keyframes pulse{50%{box-shadow:0 0 0 2cqw rgba(255,255,255,.08)}}
+/* paper */
+.sheet{background:var(--paper);border-radius:1cqw;padding:2cqw 2.4cqw;box-shadow:0 1.6cqw 3cqw rgba(0,0,0,.35);width:46cqw;color:var(--dark)}
+.sheet h4{margin:0 0 1cqw;font:600 1.3cqw var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
+.row{display:flex;justify-content:space-between;gap:2cqw;border-bottom:1px solid #E6DCC8;padding:.8cqw 0;font-size:1.6cqw}
+.row span:first-child{color:var(--mut)}
+.row b{font-weight:600;color:var(--wine)}
+.big{font:500 2.6cqw var(--serif);padding:1cqw 0;border-bottom:1px solid #E6DCC8;display:flex;justify-content:space-between;align-items:center}
+.big i{font:normal 1.3cqw var(--ui);color:var(--mut)}
+.tick{color:#2E7D4F;font:700 2.2cqw var(--ui)}
+.btn{display:inline-block;background:var(--wine);color:#fff;border-radius:.8cqw;padding:1cqw 1.8cqw;font:600 1.4cqw var(--ui);margin-top:1.4cqw}
+/* honor card */
+.hc{width:20.5cqw;aspect-ratio:5/7;background:var(--cream);border:.3cqw solid var(--wine);padding:.5cqw;box-shadow:0 1.4cqw 3cqw rgba(0,0,0,.4);position:absolute}
+.hc>div{height:100%;border:1px solid var(--wine);display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;padding:1.3cqw .7cqw;color:var(--dark)}
+.hc p{margin:0}
+.hc .g{font:1.1cqw var(--heb);color:var(--wine)}
+.hc .n{font:500 1.6cqw/1.1 var(--serif)}
+.hc .e{font:.75cqw var(--serif);letter-spacing:.15em;color:var(--mut);text-transform:uppercase}
+.hc .h{font:600 2cqw/1 var(--serif);letter-spacing:.06em;color:var(--wine)}
+.hc .s{font:.95cqw/1.3 var(--serif)}
+.hc .q{font:.9cqw/1.3 var(--heb);color:var(--mut)}
+.hc .qe{font:italic .78cqw/1.25 var(--serif);color:var(--mut)}
+.fan .hc:nth-child(1){transform:translate(-13cqw,1cqw) rotate(-9deg)}
+.fan .hc:nth-child(2){transform:translate(0,-1cqw);z-index:2}
+.fan .hc:nth-child(3){transform:translate(13cqw,1cqw) rotate(9deg)}
+.on .fan .hc{animation:deal .9s cubic-bezier(.2,.7,.2,1) both;animation-delay:var(--d,0s)}
+@keyframes deal{from{opacity:0;transform:translate(0,12cqw) rotate(0)}}
+.minicard{width:13cqw;aspect-ratio:5/7;background:var(--cream);border:.25cqw solid var(--wine);display:grid;place-items:center;text-align:center;font:600 1.3cqw var(--serif);color:var(--wine);padding:1cqw}
+/* certificate */
+.cert{width:52cqw;background:var(--paper);border:.25cqw solid var(--gold);padding:.6cqw;box-shadow:0 1.6cqw 3cqw rgba(0,0,0,.35);color:var(--dark)}
+.cert .in{border:1px solid rgba(176,138,67,.5);padding:1.6cqw 2.4cqw;text-align:center}
+.cert .t{font:700 2.6cqw var(--heb)}
+.cert .et{font:1.1cqw var(--heb);color:var(--gold);letter-spacing:.06em}
+.cert .hb{font:1.25cqw/1.9 var(--heb);margin:.8cqw 0}
+.cert .en{font:1.05cqw/1.5 var(--heb)}
+.cert .en b{display:block;font-size:1.9cqw}
+.sig{display:flex;justify-content:flex-end;margin-top:4.2cqw}
+.sig div{width:17cqw;border-top:1px solid #B9A98A;font:1cqw var(--ui);color:var(--mut);padding-top:.3cqw;position:relative}
+.sig svg{position:absolute;bottom:100%;left:1cqw;width:14cqw;height:4.4cqw}
+.sig path{fill:none;stroke:#1A1E40;stroke-width:2.4;stroke-linecap:round;stroke-dasharray:420;stroke-dashoffset:0}
+.on .sig path{animation:draw 1.6s ease-in-out both;animation-delay:var(--d,0s)}
+@keyframes draw{from{stroke-dashoffset:420}}
+.below{width:52cqw;padding:1.2cqw .4cqw 0;color:var(--cream)}
+.below .hd{display:flex;justify-content:space-between;border-bottom:1px solid #D9B98A;color:#D9B98A;font:600 1cqw var(--ui);letter-spacing:.14em;text-transform:uppercase;padding-bottom:.4cqw;margin-bottom:.5cqw}
+.below .hd span:last-child{font:1.2cqw var(--heb);letter-spacing:0}
+.below .gr{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.4cqw 1.6cqw;font-size:1.1cqw}
+.below .gr div{display:flex;justify-content:space-between;border-bottom:1px dotted rgba(217,185,138,.5);padding-bottom:.25cqw}
+.below .gr span:first-child{color:#D9C7B2}
+/* pinkes and reminders */
+.list{width:44cqw}
+.li{background:var(--paper);border-radius:.8cqw;padding:1cqw 1.4cqw;margin-bottom:.8cqw;display:flex;justify-content:space-between;align-items:center;box-shadow:0 .6cqw 1.4cqw rgba(0,0,0,.25);font-size:1.5cqw;color:var(--dark)}
+.li small{display:block;color:var(--mut);font-size:1.1cqw}
+.chip{font:600 1.1cqw var(--ui);padding:.35cqw .9cqw;border-radius:2cqw;background:#F0E3CF;color:var(--wine);white-space:nowrap}
+.chip.go{background:var(--wine);color:#fff}
+.file{position:absolute;top:8%;left:4%;background:#1E6B3A;color:#fff;font:600 1.4cqw var(--ui);padding:1cqw 1.6cqw;border-radius:.8cqw;box-shadow:0 1cqw 2cqw rgba(0,0,0,.35)}
+.on .drop{animation:drop 1s cubic-bezier(.3,1.3,.5,1) both;animation-delay:var(--d,0s)}
+@keyframes drop{from{opacity:0;transform:translate(-4cqw,-8cqw) rotate(-8deg)}}
+.title h1{font:500 6.4cqw/1.05 var(--serif);color:var(--cream);margin:0}
+.title .heb{font:2.6cqw var(--heb);color:#D9B98A;margin:0 0 1.4cqw}
+.title p{font-size:2cqw;color:#EADBD0;margin:1.6cqw 0 0}
+.title .incoming{display:inline-block;margin-top:3cqw;padding:.8cqw 2cqw;border-radius:4cqw;background:rgba(247,243,234,.12);font-size:1.7cqw;color:var(--cream)}
+.shake{display:inline-block}
+.on .shake{animation:shake 1.6s ease-in-out infinite;animation-delay:.4s}
+@keyframes shake{0%,60%,100%{transform:rotate(0)}5%,15%,25%,35%,45%{transform:rotate(-14deg)}10%,20%,30%,40%,50%{transform:rotate(14deg)}}
+/* controls */
+.ctl{display:flex;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap}
+.ctl button{font:600 15px var(--ui);min-height:44px;padding:0 18px;border-radius:10px;border:1px solid color-mix(in srgb,var(--ink) 25%,transparent);background:transparent;color:var(--ink);cursor:pointer}
+.ctl button.main{background:var(--wine);border-color:var(--wine);color:#fff;min-width:110px}
+.ctl button:focus-visible,.seg:focus-visible{outline:3px solid #D9B98A;outline-offset:2px}
+.prog{display:flex;gap:4px;flex:1 1 320px;min-width:200px}
+.ctl .seg{flex:1;height:10px;min-height:0;border-radius:5px;background:color-mix(in srgb,var(--ink) 15%,transparent);border:0;padding:0;cursor:pointer;position:relative;overflow:hidden}
+.ctl .seg i{position:absolute;inset:0;width:0;background:var(--wine)}
+.now{font-size:15px;color:color-mix(in srgb,var(--ink) 70%,transparent);width:100%}
+.big-play[hidden]{display:none}
+.big-play{position:absolute;inset:0;display:grid;place-items:center;background:rgba(20,8,10,.35);border:0;cursor:pointer;z-index:5}
+.big-play span{width:11cqw;height:11cqw;border-radius:50%;background:rgba(247,243,234,.95);display:grid;place-items:center;box-shadow:0 1cqw 3cqw rgba(0,0,0,.4)}
+.big-play svg{width:4.4cqw;height:4.4cqw;margin-left:.8cqw}
+.note{font-size:14px;color:color-mix(in srgb,var(--ink) 65%,transparent);margin-top:10px}
+@media (prefers-reduced-motion:reduce){.on .a,.on .f,.on .pop,.on .fan .hc,.on .drop,.on .sig path,.on .pulse,.on .gone,.on .shake,.on .phone.ringing,.on .vis.slide{animation:none}.on .gone{opacity:0}.scene{transition:none}}
+@media(max-width:600px){.ctl button{padding:0 12px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="stage" id="stage" role="region" aria-label="Brit Honor film">
+
+<section class="scene on" data-t="7" data-keep="1">
+  <div class="cap"><p class="k a" style="--d:2.9s">Step 1</p><h2 class="a" style="--d:3.05s">The parents call the mohel</h2><p class="a" style="--d:3.2s">Mazel tov, a boy. He books the bris and puts in the date.</p></div>
+  <div class="vis slide"><div class="phone ringing" style="--d:0s"><div class="ring"><div class="av pulse">YK</div><div class="nm">Yankel Klein</div><div class="st"><span class="gone" style="--d:2.7s">calling…</span><span class="f" style="--d:2.8s">on the call</span></div>
+      <div class="said f" style="--d:3.0s">“Mazel tov! It’s a boy!”</div>
+      <div class="said me f" style="--d:7.2s">“When would you like the bris?”</div></div></div></div>
+</section>
+
+<section class="scene full title" data-t="6" data-say="When the mohel honors the family. How it works, in about a minute and a half.">
+  <div class="cap"><p class="heb a" style="--d:.1s">בשעה טובה</p><h1 class="a" style="--d:.3s">When the mohel<br>honors the family</h1><p class="a" style="--d:.7s">How it works, from the first call to the bar mitzvah</p></div>
+</section>
+
+<section class="scene" data-t="7" data-say="He sends them one link. No account and no password. It opens only their bris.">
+  <div class="cap"><p class="k a">Step 2</p><h2 class="a" style="--d:.15s">One link, by WhatsApp</h2><p class="a" style="--d:.3s">No account, no password. It opens only their bris.</p></div>
+  <div class="vis"><div class="phone a" style="--d:.2s"><div class="screen"><div class="bar">R’ Chaim Gross</div><div class="chat">
+    <div class="bub me pop" style="--d:.9s">Mazel tov! Here is the link for the bris: fill in the names for the kibudim and I will see them right away.<br><span class="lnk">brithonor.com/#K4MPQ7</span></div>
+    <div class="bub pop" style="--d:2.2s">Thank you! 🙏</div></div></div></div></div>
+</section>
+
+<section class="scene" data-t="8" data-say="The parents choose who gets each kibud, and press save.">
+  <div class="cap"><p class="k a">Step 3</p><h2 class="a" style="--d:.15s">They choose who gets each kibud</h2><p class="a" style="--d:.3s">In order, the way the mohel gives them out. Then they press save.</p></div>
+  <div class="vis"><div class="sheet a" style="--d:.2s"><h4>Who receives each kibud</h4>
+    <div class="row"><span>Kvatterin</span><b class="f" style="--d:.9s">Mrs. Leah Klein</b></div>
+    <div class="row"><span>Kvatter</span><b class="f" style="--d:1.4s">R’ Yossi Klein</b></div>
+    <div class="row"><span>Kisei shel Eliyahu</span><b class="f" style="--d:1.9s">R’ Shmuel Gold</b></div>
+    <div class="row"><span>Sandek</span><b class="f" style="--d:2.4s">R’ Moshe Weiss</b></div>
+    <div class="row"><span>Brachos &amp; Krias haShem</span><b class="f" style="--d:2.9s">R’ Aharon Roth</b></div>
+    <span class="btn pop" style="--d:3.6s">Save and send to the mohel</span></div></div>
+</section>
+
+<section class="scene" data-t="7" data-say="Before any card is made, they check that every name is spelled exactly right.">
+  <div class="cap"><p class="k a">Step 4</p><h2 class="a" style="--d:.15s">Every name, checked</h2><p class="a" style="--d:.3s">A misspelled name on a card is remembered. It is caught here, before anything goes out.</p></div>
+  <div class="vis"><div class="sheet a" style="--d:.2s">
+    <div class="big">R’ Moshe Weiss <i>Sandek</i><span class="tick pop" style="--d:1s">✓</span></div>
+    <div class="big">Mrs. Leah Klein <i>Kvatterin</i><span class="tick pop" style="--d:1.6s">✓</span></div>
+    <div class="big">R’ Shmuel Gold <i>Kisei shel Eliyahu</i><span class="tick pop" style="--d:2.2s">✓</span></div>
+    <span class="btn pop" style="--d:2.9s">The names are spelled right</span></div></div>
+</section>
+
+<section class="scene" data-t="8" data-say="Each honoree gets a card, with the honor, the date and place, and a line from the sefarim on the zechus of that kibud.">
+  <div class="cap"><p class="k a">Step 5</p><h2 class="a" style="--d:.15s">A card for every honoree</h2><p class="a" style="--d:.3s">The honor, the date, the place, and a line from the sefarim on the zechus of that kibud.</p></div>
+  <div class="vis fan">
+    <div class="hc" style="--d:.5s"><div><p class="g">בשעה טובה</p><p class="n">Mrs. Leah Klein</p><p class="e">You have been honored to be</p><p class="h">KVATTERIN</p><p class="s">Tuesday · 16 Cheshvan 5787<br>Khal Bais Yisroel</p><p class="s">Yankel &amp; Rivky Klein</p></div></div>
+    <div class="hc" style="--d:.9s"><div><p class="g">בשעה טובה</p><p class="n">R’ Moshe Weiss</p><p class="e">You have been honored to be</p><p class="h">SANDEK</p><p class="s">Tuesday · 16 Cheshvan 5787<br>Khal Bais Yisroel</p><p class="s">Yankel &amp; Rivky Klein</p><div><p class="q">”הסנדק כמקטיר קטורת“</p><p class="qe">The sandek is like one who offers the ketores.</p></div></div></div>
+    <div class="hc" style="--d:1.3s"><div><p class="g">בשעה טובה</p><p class="n">R’ Shmuel Gold</p><p class="e">You have been honored to be</p><p class="h" style="font-size:1.6cqw">KISEI SHEL ELIYAHU</p><p class="s">Tuesday · 16 Cheshvan 5787<br>Khal Bais Yisroel</p><p class="s">Yankel &amp; Rivky Klein</p></div></div>
+  </div>
+</section>
+
+<section class="scene" data-t="7" data-say="The parents send each card themselves, by WhatsApp or email, with a short note in their name.">
+  <div class="cap"><p class="k a">Step 6</p><h2 class="a" style="--d:.15s">Sent by WhatsApp or email</h2><p class="a" style="--d:.3s">From the parents, with a short note in their name. Or printed, 5 × 7.</p></div>
+  <div class="vis"><div class="phone a" style="--d:.2s"><div class="screen"><div class="bar">R’ Moshe Weiss</div><div class="chat">
+    <div class="bub me pop" style="--d:.9s;padding:.6cqw"><div class="minicard">SANDEK</div></div>
+    <div class="bub me pop" style="--d:1.6s">Dear R’ Moshe, it would be our honor if you would be Sandek at the bris of our son, Tuesday at Khal Bais Yisroel. Yankel &amp; Rivky</div>
+    <div class="bub pop" style="--d:3s">Mazel tov! It is my zechus.</div></div></div></div></div>
+</section>
+
+<section class="scene" data-t="9">
+  <div class="cap"><p class="k a">Before the bris</p><h2 class="a" style="--d:.15s">No one left guessing</h2><p class="a" style="--d:.3s">Every honoree knows his kibud ahead of time and comes prepared. Nobody wonders whether he was forgotten.</p></div>
+  <div class="vis"><div class="list">
+    <div class="li a" style="--d:.6s"><span>Knows his honor before the bris</span><span class="tick pop" style="--d:1.2s">✓</span></div>
+    <div class="li a" style="--d:1.6s"><span>Comes prepared</span><span class="tick pop" style="--d:2.2s">✓</span></div>
+    <div class="li a" style="--d:2.6s"><span>Nobody feels forgotten</span><span class="tick pop" style="--d:3.2s">✓</span></div>
+    <div class="li pop" style="--d:4.6s;background:var(--wa)"><span style="font-size:1.35cqw"><b>Zeide:</b> Sandek! I will be there early. Mazel tov, it is my zechus.</span></div></div></div>
+</section>
+
+<section class="scene" data-t="9" data-say="After the bris, the certificate. Signed by the mohel, and under it, every honoree, remembered.">
+  <div class="cap"><p class="k a">After the bris</p><h2 class="a" style="--d:.15s">A signed certificate, and every honoree remembered</h2><p class="a" style="--d:.3s">His signature goes on by itself. The frame closes, and the kibudim follow underneath.</p></div>
+  <div class="vis" style="flex-direction:column">
+    <div class="cert a" style="--d:.2s"><div class="in"><div class="t">תעודת ברית</div><div class="et">CERTIFICATE OF BRIS MILAH</div>
+      <div class="hb" dir="rtl">וענתה השורה הזאת לעד שהילד <b>דוד</b> ני״ו בן <b>יעקב</b> ו<b>רבקה</b> הנולד ביום <b>ט׳ חשון תשפ״ז</b> נימול כדת וכדין בבריתו של אברהם אבינו ביום <b>ט״ז חשון תשפ״ז</b></div>
+      <div class="en"><b>David Klein</b>entered the Covenant of Abraham with his bris milah on October 27, 2026.</div>
+      <div class="sig"><div><svg viewBox="0 0 200 60" aria-hidden="true"><path style="--d:1.2s" d="M6 44 C24 8 40 54 56 30 S78 6 92 34 S118 52 128 26 S150 14 160 36 S182 40 194 22"/></svg>R’ Chaim Gross, Mohel</div></div></div></div>
+    <div class="below f" style="--d:2.8s"><div class="hd"><span>The honors at the bris</span><span>הכיבודים בברית</span></div>
+      <div class="gr"><div><span>Kvatterin</span><span>Mrs. Leah Klein</span></div><div><span>Kvatter</span><span>R’ Yossi Klein</span></div><div><span>Kisei</span><span>R’ Shmuel Gold</span></div>
+      <div><span>Sandek</span><span>R’ Moshe Weiss</span></div><div><span>Sandek m’umad</span><span>R’ Yitzchok Stern</span></div><div><span>Brachos</span><span>R’ Aharon Roth</span></div></div></div>
+  </div>
+</section>
+
+<section class="scene" data-t="8" data-say="Every bris goes into the mohel's private pinkes. He can bring in his whole history from Excel, and send a certificate for any bris with one press.">
+  <div class="cap"><p class="k a">The mohel’s pinkes</p><h2 class="a" style="--d:.15s">His whole history, in one place</h2><p class="a" style="--d:.3s">Bring in years of brissen from Excel. Send a certificate for any of them with one press.</p></div>
+  <div class="vis"><div class="file drop" style="--d:.4s">pinkes.xlsx</div><div class="list">
+    <div class="li f" style="--d:1.2s"><span>Avraham Klein<small>No. 812 · Jan 12, 2014</small></span><span class="chip go pop" style="--d:3.2s">Send the certificate</span></div>
+    <div class="li f" style="--d:1.45s"><span>Dov Stern<small>No. 1240 · Dec 27, 2023</small></span><span class="chip">Certificate sent</span></div>
+    <div class="li f" style="--d:1.7s"><span>Chaim Roth<small>No. 1391 · Dec 22, 2025</small></span><span class="chip">Certificate sent</span></div>
+    <div class="li f" style="--d:1.95s"><span>Eli Gold<small>No. 405 · Mar 3, 2010</small></span><span class="chip">Certificate sent</span></div></div></div>
+</section>
+
+<section class="scene" data-t="8" data-say="And years later, a reminder: a first birthday, an upsherin, a bar mitzvah. One press sends the family a mazel tov from the mohel.">
+  <div class="cap"><p class="k a">Years later</p><h2 class="a" style="--d:.15s">A mazel tov, right on time</h2><p class="a" style="--d:.3s">First birthdays, upsherins and bar mitzvahs, by the Hebrew date. One press sends the family a mazel tov.</p></div>
+  <div class="vis"><div class="list">
+    <div class="li a" style="--d:.5s"><span>Chaim Roth<small>Dec 15 · in 5 days</small></span><span class="chip">First birthday</span></div>
+    <div class="li a" style="--d:.8s"><span>Dov Stern<small>Dec 18 · in 8 days</small></span><span class="chip">Upsherin</span></div>
+    <div class="li a" style="--d:1.1s"><span>Avraham Klein<small>4 Shevat · in 33 days</small></span><span class="chip go">Bar mitzvah</span></div>
+    <div class="li pop" style="--d:2.4s;background:var(--wa)"><span style="font-size:1.35cqw">Mazel tov on Avraham’s bar mitzvah! Thirteen years ago I had the zechus to be the mohel at his bris…</span></div></div></div>
+</section>
+
+<section class="scene full title" data-t="7" data-say="The mohel's service. The family's simcha.">
+  <div class="cap"><h1 class="a" style="--d:.2s">The mohel’s service.<br>The family’s simcha.</h1><p class="a" style="--d:.8s">One call, one link, and every honoree holds a card that tells him what he was asked to do, and why it is a zechus.</p></div>
+</section>
+
+<button class="big-play" id="bigPlay" aria-label="Play the film"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z" fill="#7A2E2E"/></svg></span></button>
+</div>
+
+<div class="ctl">
+  <button class="main" id="play">Play</button>
+  <div class="prog" id="prog" role="group" aria-label="Scenes"></div>
+  <button id="sound" aria-pressed="false">Turn off the narrator</button>
+  <button id="again">From the start</button>
+  <button id="music">Background music</button><input type="file" id="musicFile" accept="audio/*" hidden>
+  <div class="now" id="now" aria-live="polite"></div>
+</div>
+<p class="note">Plays by itself with sound, in about a minute and a half. Turn your speakers up. Background music: choose a song from your own computer; it plays only on your screen and is not uploaded. Click a bar to jump to a scene; the space bar pauses. All names in the film are examples.</p>
+</div>
+
+<script>
+{
+  const scenes = [...document.querySelectorAll('.scene')];
+  const prog = document.getElementById('prog'), playBtn = document.getElementById('play'), now = document.getElementById('now');
+  const big = document.getElementById('bigPlay'), soundBtn = document.getElementById('sound');
+  const label = s => (s.querySelector('h2,h1')?.textContent || '').replace(/\s+/g, ' ').trim();
+  prog.innerHTML = scenes.map((s, i) => `<button class="seg" aria-label="Scene ${i + 1}: ${label(s).replace(/"/g, '&quot;')}"><i></i></button>`).join('');
+  const segs = [...prog.children];
+  let cur = 0, playing = false, t0 = 0, done = 0, raf = 0, sound = false;
+  // The narration: one recorded clip per scene. A scene lasts as long as its clip, and a little more.
+  sound = true;
+  const clips = scenes.map((s, i) => { const a = new Audio('audio/s' + (i + 1) + '.wav'); a.preload = 'auto'; return a; });
+  const durOf = i => Math.max(+scenes[i].dataset.t || 7, (clips[i].duration || 0) + 1.1) * 1000;
+  function hush(){ clips.forEach(a => { try { a.pause(); } catch (e) {} }); }
+  // Background music the viewer picks from his own computer. It is never uploaded.
+  const bg = new Audio(); bg.loop = true; bg.volume = 0.22; let bgOn = false;
+  const musicBtn = document.getElementById('music'), musicFile = document.getElementById('musicFile');
+  musicBtn.addEventListener('click', () => {
+    if (bgOn){ bg.pause(); bgOn = false; musicBtn.textContent = 'Background music'; return; }
+    musicFile.click();
+  });
+  musicFile.addEventListener('change', () => {
+    const f = musicFile.files && musicFile.files[0]; if (!f) return;
+    if (bg.src) URL.revokeObjectURL(bg.src);
+    bg.src = URL.createObjectURL(f); bg.currentTime = 0; bgOn = true;
+    musicBtn.textContent = 'Music off';
+    if (playing){ const pr = bg.play(); if (pr) pr.catch(() => {}); }
+  });
+  function bgPlay(){ if (bgOn){ const pr = bg.play(); if (pr) pr.catch(() => {}); } }
+  function bgPause(){ try { bg.pause(); } catch (e) {} }
+  function speak(fromStart){
+    hush();
+    if (!sound && !scenes[cur].dataset.keep) return;
+    const a = clips[cur];
+    try { if (fromStart) a.currentTime = 0; const pr = a.play(); if (pr) pr.catch(() => {}); } catch (e) {}
+  }
+  function show(i, fresh){
+    cur = Math.max(0, Math.min(scenes.length - 1, i));
+    scenes.forEach((s, k) => s.classList.toggle('on', k === cur));
+    segs.forEach((g, k) => g.firstChild.style.width = k < cur ? '100%' : '0');
+    done = 0; t0 = performance.now(); hush(); try { clips[cur].currentTime = 0; } catch (e) {}
+    now.textContent = `Scene ${cur + 1} of ${scenes.length}: ${label(scenes[cur])}`;
+    if (fresh && playing) speak(true);
+  }
+  function tick(t){
+    if (!playing) return;
+    const dur = durOf(cur), el = done + (t - t0);
+    segs[cur].firstChild.style.width = Math.min(100, el / dur * 100) + '%';
+    if (el >= dur){
+      if (cur < scenes.length - 1){ show(cur + 1, true); }
+      else { pause(); playBtn.textContent = 'Play again'; return; }
+    }
+    raf = requestAnimationFrame(tick);
+  }
+  function play(){
+    if (cur === scenes.length - 1 && playBtn.textContent === 'Play again') show(0);
+    playing = true; big.hidden = true; t0 = performance.now(); playBtn.textContent = 'Pause';
+    if (done === 0){ scenes[cur].classList.remove('on'); void scenes[cur].offsetWidth; scenes[cur].classList.add('on'); }
+    speak(done === 0); bgPlay(); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
+  }
+  function pause(){
+    if (playing) done += performance.now() - t0;
+    playing = false; playBtn.textContent = 'Play'; cancelAnimationFrame(raf);
+    hush(); bgPause();
+  }
+  playBtn.addEventListener('click', () => playing ? pause() : play());
+  big.addEventListener('click', e => { e.stopPropagation(); play(); });
+  document.getElementById('stage').addEventListener('click', () => playing ? pause() : play());
+  document.getElementById('again').addEventListener('click', () => { show(0); try { bg.currentTime = 0; } catch (e) {} play(); });
+  segs.forEach((g, k) => g.addEventListener('click', () => { show(k); if (playing){ speak(true); } else play(); }));
+  soundBtn.addEventListener('click', () => {
+    sound = !sound;
+    soundBtn.textContent = sound ? 'Turn off the narrator' : 'Turn the narrator back on';
+    soundBtn.setAttribute('aria-pressed', String(!sound));
+    if (playing) speak(false); else hush();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.target.closest('button') && (e.key === ' ' || e.key === 'Enter')) return;
+    if (e.key === ' '){ e.preventDefault(); playing ? pause() : play(); }
+    else if (e.key === 'ArrowRight'){ show(cur + 1); if (playing) speak(true); }
+    else if (e.key === 'ArrowLeft'){ show(cur - 1); if (playing) speak(true); }
+  });
+  show(0);
+}
+</script>
+</body>
+</html>
