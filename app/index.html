@@ -2232,7 +2232,7 @@ table.honors .step{
       var nm = $("gName").value.trim(), y = v.querySelector('[name="gy"]:checked');
       if (!nm){ toast(T("Please write your name", "נא למלא שם")); $("gName").focus(); return; }
       if (!y){ toast(T("Please choose whether you’re coming", "נא לבחור אם תגיעו")); return; }
-      var b = $("gSend"); b.disabled = true;
+      var b = $("gSend"); b.disabled = true; b.textContent = T("Sending…", "שולח…");
       var o = {n:nm, y:y.value === "1" ? 1 : 0, c:Math.min(50, Math.max(1, parseInt($("gNum").value, 10) || 1)), g:guestGid, w:(was && was.w) || randomId(10)};
       lockReply(gInv.key, o).then(function(c){
         return db.collection("invitations").doc(guestParam).collection("replies").doc(randomId(16)).set({c:c, at:new Date().toISOString()});
@@ -2240,7 +2240,7 @@ table.honors .step{
         try { localStorage.setItem("bh_reply_" + guestParam, JSON.stringify(o)); } catch (e){}
         gEdit = false; renderGuest();
         if (!gSaved()) toast(T("Your reply was sent. Thank you!", "התשובה נשלחה. תודה!"));
-      }, function(){ b.disabled = false; toast(T("Could not send. Please try again.", "השליחה נכשלה. נסו שוב.")); });
+      }, function(){ b.disabled = false; b.textContent = T("Send my reply", "שליחת התשובה"); toast(T("Could not send. Please try again.", "השליחה נכשלה. נסו שוב.")); });
     };
   }
 
