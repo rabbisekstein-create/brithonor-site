@@ -366,6 +366,23 @@ table.honors .step{
 .cardbox{display:flex; flex-direction:column; gap:9px}
 .cardscale{width:288px; height:403px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,.12)}
 .cardscale .hcard{transform:scale(.6); transform-origin:0 0}
+.hcard .ph{position:absolute; border-radius:50%; object-fit:cover; box-shadow:0 0 0 3px #F7F3EA, 0 0 0 5px #7A2E2E}
+.invwrap{display:flex; flex-wrap:wrap; gap:22px; align-items:flex-start}
+.invside{flex:1 1 230px; min-width:0}
+.invcrop{display:grid; gap:8px; margin:10px 0; max-width:300px}
+.invcrop label{display:grid; grid-template-columns:92px 1fr; align-items:center; gap:10px; font-size:13px}
+.invcrop input{width:100%}
+.gsum{display:flex; flex-wrap:wrap; gap:8px 22px; margin:4px 0 14px; font-size:14px}
+.gsum b{font-size:22px; font-weight:600; margin-inline-end:5px}
+.grow{display:grid; grid-template-columns:minmax(0,1fr) 132px 62px auto auto; gap:8px; align-items:center; padding:8px 0; border-top:1px solid var(--line)}
+.grow select,.grow input{width:100%; min-width:0}
+.grow .gname{font-weight:500; overflow-wrap:anywhere}
+.grow small{display:block; color:var(--muted); font-weight:400}
+@media (max-width:560px){ .grow{grid-template-columns:minmax(0,1fr) 62px auto auto} .grow .gname{grid-column:1 / -1} }
+.gpage{max-width:520px; margin:0 auto; padding:18px 14px 50px}
+.gpage .cardscale{margin:0 auto 20px}
+.gyes{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px}
+.gyes label{border:1px solid var(--line-strong); border-radius:8px; padding:12px; display:flex; gap:9px; align-items:center; cursor:pointer}
 .namecheck{border:1px solid var(--line-strong); border-radius:8px; padding:14px 16px; margin-bottom:16px; background:var(--surface-2)}
 .namecheck .nc-head{font-weight:500; margin-bottom:8px}
 .namecheck .nc-row{padding:7px 0; border-top:1px solid var(--line)}
@@ -476,6 +493,7 @@ table.honors .step{
   <div id="viewMe" hidden></div>
 
   <!-- ============ JOIN WITH AN INVITATION ============ -->
+  <div id="viewGuest" hidden></div>
   <div id="viewJoin" hidden></div>
 
   <!-- ============ PINKES (the mohel's own record; families never see it) ============ -->
@@ -798,7 +816,12 @@ table.honors .step{
     document.body.classList.add("printcert");
     var done = function(){ document.body.classList.remove("printcert"); window.removeEventListener("afterprint", done); };
     window.addEventListener("afterprint", done);
-    var go = function(){ window.print(); };
+    // pictures (the invitation) must be ready before the page prints
+    var go = function(){
+      Promise.all([].map.call($("printArea").querySelectorAll("img"), function(im){
+        return im.decode ? im.decode().catch(function(){}) : null;
+      })).then(function(){ window.print(); });
+    };
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(go, go); else go();
   }
 
@@ -851,9 +874,18 @@ table.honors .step{
   function recalledContact(code){
     try { return JSON.parse(localStorage.getItem("bh_contact_" + code) || "{}") || {}; } catch (e) { return {}; }
   }
-  function persist(rec){
+  function persist(rec, extra){
     // (offline) redraw after Tab has moved the cursor, like the database would
     if (!coll) { setTimeout(function(){ keepFocus(render); }, 0); return Promise.resolve(); }
+    // The guests' copy of the invitation follows every change of date, time or place.
+    var pub = null;
+    if (rec.inviteId){
+      var ip = invitePublic(rec), sg = JSON.stringify(ip);
+      if (sg !== rec.inviteSig || extra){
+        rec.inviteSig = sg; rec.inviteRev = randomId(16);
+        pub = Object.assign(ip, {owner: rec.owner || (user && user.uid) || "", rev: rec.inviteRev});
+      }
+    }
     var body = {}; for (var k in rec) if (k !== "id" && PRIVATE.indexOf(k) < 0) body[k] = rec[k];
     if (user && !body.owner) body.owner = user.uid;
     body.printRequested = (rec.printRequest && rec.printRequest.requestedAt) || "";
@@ -871,8 +903,11 @@ table.honors .step{
     var batch = db.batch();
     batch.set(coll.doc(rec.id), body);
     if (any && c.owner) batch.set(db.collection("contacts").doc(rec.id), c, { merge: true });
-    return batch.commit().catch(function(e){
+    if (extra) extra(batch, pub);
+    if (pub) batch.set(db.collection("invitations").doc(rec.inviteId), pub, { merge: true });
+    return batch.commit().then(function(){ return true; }, function(e){
       toast("Could not save: " + (e && e.code ? e.code : "error"));
+      return false;
     });
   }
 
@@ -1146,6 +1181,9 @@ table.honors .step{
     h += '<div class="section"><h3>Honor cards</h3>' +
       '<p class="hint" style="margin-bottom:13px">One card for each person with a kibud, sent before the bris. ' +
       'The parents see the same cards on their link and can send them themselves.</p>' + cardsSection(r, false) + '</div>';
+    if (!r.brisDate || r.brisDate >= todayISO()) h += '<div class="section"><h3>Invite everyone</h3>' +
+      '<p class="hint" style="margin-bottom:13px">One invitation for all the guests. The parents have it on their link too, and send it to their own groups.</p>' +
+      inviteSection(r, false) + '</div>';
 
     h += '<div class="section"><h3>Certificate wording</h3>' + templateEditor(r) + '</div>';
 
@@ -1533,6 +1571,7 @@ table.honors .step{
   function isHeb(t){ return /[\u0590-\u05FF]/.test(t || ""); }
 
   function cardBlocks(r, p){
+    if (p.invite) return inviteBlocks(r, p);
     var he = cardLang(r) === "he", adult = isAdult(r);
     var hon = p.honors, one = hon.length === 1;
     var q = r.cardNoQuote ? null : quoteFor(r, hon[0].q);
@@ -1634,7 +1673,7 @@ table.honors .step{
       var total = 0;
       out = blocks.map(function(b){
         var y = 0, items = b.map(function(it, i){
-          var f = it.rule ? {it:it, h:1} : it.blank ? {it:it, h:26 * k} : cardFit(it, k);
+          var f = it.rule ? {it:it, h:1} : it.photo ? {it:it, h:it.photo * k} : it.blank ? {it:it, h:26 * k} : cardFit(it, k);
           f.y = i ? y + (it.gap || 0) * k : 0; y = f.y + f.h; return f;
         });
         total += y; return {items:items, h:y};
@@ -1653,6 +1692,11 @@ table.honors .step{
     cardLayout(cardBlocks(r, p)).forEach(function(b){
       b.items.forEach(function(f){
         var it = f.it, top = b.y + f.y;
+        if (it.photo){
+          h += '<img class="ph" alt="" src="' + it.src.toDataURL("image/jpeg", .9) + '" style="top:' + top.toFixed(1) + 'px;left:' +
+            (240 - f.h / 2).toFixed(1) + 'px;width:' + f.h.toFixed(1) + 'px;height:' + f.h.toFixed(1) + 'px">';
+          return;
+        }
         if (it.rule || it.blank){
           var w = it.rule || it.blank;
           h += '<div class="rl" style="top:' + (it.blank ? top + f.h : top).toFixed(1) + 'px;left:' + (240 - w / 2) +
@@ -1681,6 +1725,13 @@ table.honors .step{
     cardLayout(cardBlocks(r, p)).forEach(function(b){
       b.items.forEach(function(f){
         var it = f.it, top = b.y + f.y;
+        if (it.photo){
+          var pr = f.h / 2;
+          x.save(); x.beginPath(); x.arc(240, top + pr, pr, 0, Math.PI * 2); x.clip();
+          x.drawImage(it.src, 240 - pr, top, f.h, f.h); x.restore();
+          x.lineWidth = 2; x.beginPath(); x.arc(240, top + pr, pr + 4, 0, Math.PI * 2); x.stroke();
+          return;
+        }
         if (it.rule || it.blank){
           var w = it.rule || it.blank;
           x.fillStyle = CARD_COL[it.blank ? "mut" : (it.c || "acc")];
@@ -1707,7 +1758,7 @@ table.honors .step{
   // Measuring needs the card fonts; redraw once they have arrived.
   cardFontsReady().then(function(){ setTimeout(function(){ try { keepFocus(render); } catch (e){} }, 0); });
 
-  function cardFileName(p){ return "Honor card - " + p.name.replace(/[\\\/:*?"<>|]/g, "").slice(0, 60) + ".png"; }
+  function cardFileName(p){ if (p.invite) return "Bris invitation.png"; return "Honor card - " + p.name.replace(/[\\\/:*?"<>|]/g, "").slice(0, 60) + ".png"; }
   // The note that goes with the card, in the parents' voice.
   function cardMessage(r, p){
     var he = cardLang(r) === "he", adult = isAdult(r);
@@ -1737,13 +1788,13 @@ table.honors .step{
   // the note (they pick WhatsApp, Gmail...). On a computer the picture is saved and
   // WhatsApp or the email program opens with the note, ready to attach it.
   function sendCard(r, p, how){
-    var msg = cardMessage(r, p), share = canShareFiles();
+    var msg = p.invite ? guestMessage(r, p.gid) : cardMessage(r, p), share = canShareFiles();
     var win = (!share && how === "wa") ? window.open("about:blank", "_blank") : null;
     cardFontsReady().then(function(){
       cardCanvas(r, p).toBlob(function(blob){
         var file = new File([blob], cardFileName(p), {type:"image/png"});
         if (share){
-          navigator.share({files:[file], text:msg, title:"An honor at the bris"}).catch(function(){});
+          navigator.share({files:[file], text:msg, title:p.invite ? "Bris invitation" : "An honor at the bris"}).catch(function(){});
           return;
         }
         var a = document.createElement("a");
@@ -1753,9 +1804,9 @@ table.honors .step{
         if (how === "wa"){
           var u = "https://wa.me/?text=" + encodeURIComponent(msg);
           if (win) win.location.href = u; else window.open(u, "_blank");
-          toast("The card picture was saved. In WhatsApp, choose the person and attach it.");
+          toast(p.invite ? "The invitation was saved as a picture. In WhatsApp, choose " + (p.gid ? "the guest" : "the group") + " and attach it." : "The card picture was saved. In WhatsApp, choose the person and attach it.");
         } else if (how === "mail"){
-          location.href = "mailto:?subject=" + encodeURIComponent(cardLang(r) === "he" ? "כיבוד בברית המילה" : "An honor at the bris") +
+          location.href = "mailto:?subject=" + encodeURIComponent(cardLang(r) === "he" ? (p.invite ? "ברית מילה" : "כיבוד בברית המילה") : (p.invite ? (isAdult(r) ? "My bris" : "The bris of our son") : "An honor at the bris")) +
             "&body=" + encodeURIComponent(msg);
           toast("The card picture was saved. Attach it to the email.");
         } else toast("The card picture was saved.");
@@ -1834,6 +1885,506 @@ table.honors .step{
           '<button class="btn ghost small" ' + btn("cardprint", i) + '>Print</button></div></div>';
       }).join("") + '</div>';
   }
+
+  /* ---------- the invitation ---------- */
+  // One card for everyone, in the same design as the honor cards. The parents
+  // send it to their groups themselves, with or without the guest list.
+  function inviteTimeOf(r){ return String(r.inviteTime || r.brisTime || "").trim(); }
+  function invitePlaceOf(r){ return String(r.invitePlace || r.cardPlace || r.place || "").trim(); }
+  function inviteFrom(r, he){ return String((he ? r.cardFromHebrew : r.cardFrom) || "").trim() || cardFromDefault(r, he); }
+  function inviteMissing(r){
+    var out = [];
+    if (!r.brisDate) out.push("the date of the bris");
+    if (!inviteTimeOf(r)) out.push("the time");
+    if (!invitePlaceOf(r)) out.push("the place");
+    if (!inviteFrom(r, cardLang(r) === "he")) out.push(isAdult(r) ? "the name" : cardLang(r) === "he" ? "the parents' Hebrew names" : "the parents' names");
+    return out;
+  }
+  // A box that only repeats what the mohel set stays empty, so it follows him if he changes it.
+  function normInvite(rec){
+    if ("inviteTime" in rec && String(rec.inviteTime).trim() === String(rec.brisTime || "").trim()) rec.inviteTime = "";
+    if ("invitePlace" in rec && String(rec.invitePlace).trim() === String(rec.cardPlace || rec.place || "").trim()) rec.invitePlace = "";
+  }
+  function inviteBlocks(r){
+    var he = cardLang(r) === "he", adult = isAdult(r), ann = r.inviteStyle === "announce";
+    var dt = r.brisDate ? new Date(r.brisDate + "T12:00:00Z") : null;
+    var dateEn = dt ? dt.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric", year:"numeric", timeZone:"UTC"}) : "";
+    var place = invitePlaceOf(r), time = inviteTimeOf(r), note = String(r.inviteNote || "").trim();
+    var pic = photoCrop(r.code), B = [], b1, b2, b3 = [], b4 = [{rule:42, c:"mut"}], from = inviteFrom(r, he);
+    b1 = [{t:he ? "בשעה טובה ומוצלחת" : "בשעה טובה", he:1, s:20, c:"acc"}];
+    if (pic) b1.push({photo:176, src:pic, gap:18});
+    B.push(b1);
+    if (!he){
+      b2 = [{t:"WITH THANKS TO HASHEM", s:13, ls:.17, c:"mut"}];
+      if (!ann) b2.push({t:"please join us for", s:21, it:1, gap:12});
+      b2.push({t:adult ? "MY BRIS" : "THE BRIS", s:50, w:600, ls:.08, c:"acc", lh:1.12, gap:ann ? 16 : 6});
+      if (!adult) b2.push({t:"of our son", s:23, it:1, gap:4});
+      if (ann) b2.push({t:"will take place, G-d willing", s:19, it:1, gap:4});
+      b2.push({rule:58, c:"acc", gap:14});
+      B.push(b2);
+      if (dateEn) b3.push({t:dateEn, s:20, w:500}, {t:hebDateEn(r.brisDate), s:16, c:"mut", gap:4});
+      if (time) b3.push({t:time, s:19, wrap:1, gap:8});
+      if (place) b3.push({t:place, s:19, wrap:1, gap:5});
+      if (note) b3.push({t:note, s:16, it:1, c:"mut", wrap:1, gap:10});
+      if (from) b4.push({t:from, s:19, ls:.05, wrap:1, gap:10});
+      if (r.cardShowMohel && r.mohel) b4.push({t:"Mohel: " + r.mohel, s:13, c:"mut", gap:6});
+    } else {
+      var days = ["יום ראשון","יום שני","יום שלישי","יום רביעי","יום חמישי","יום שישי","שבת קודש"];
+      b2 = [{t:"בשבח והודיה להשי״ת", he:1, s:17, c:"mut"}];
+      if (!ann) b2.push({t:"הננו שמחים להזמינכם", he:1, s:21, gap:10});
+      b2.push({t:ann ? "ברית המילה" : "לברית המילה", he:1, s:48, w:500, c:"acc", lh:1.15, gap:8});
+      b2.push({t:(adult ? "שלי" : "של בננו") + (ann ? " תתקיים אי״ה" : ""), he:1, s:23, gap:4});
+      b2.push({rule:58, c:"acc", gap:14});
+      B.push(b2);
+      if (dt) b3.push({t:days[dt.getUTCDay()] + " " + (r.hebrewDate || hebDate(r.brisDate)), he:1, s:21, w:500},
+                      {t:dateEn.replace(/^[^,]+, /, ""), s:14, c:"mut", gap:4});
+      if (time) b3.push({t:time, he:1, s:19, wrap:1, gap:8});
+      if (place) b3.push({t:place, he:1, s:19, wrap:1, gap:5});
+      if (note) b3.push({t:note, he:1, s:16, c:"mut", wrap:1, gap:10});
+      if (from) b4.push({t:from, he:1, s:20, wrap:1, gap:10});
+      if (r.cardShowMohel && (r.mohelHebrew || r.mohel)) b4.push({t:"המוהל: " + (r.mohelHebrew || r.mohel), he:1, s:14, c:"mut", gap:6});
+    }
+    if (b3.length) B.push(b3);
+    B.push(b4);
+    return B;
+  }
+  // The words that go with the card. Complete on their own, in case the picture is left out.
+  function guestMessage(r, gid){
+    var he = cardLang(r) === "he", adult = isAdult(r), ann = r.inviteStyle === "announce";
+    var dt = r.brisDate ? new Date(r.brisDate + "T12:00:00Z") : null, first, when = "";
+    if (he){
+      var days = ["יום ראשון","יום שני","יום שלישי","יום רביעי","יום חמישי","יום שישי","שבת קודש"];
+      first = "בשבח והודיה להשי״ת, " + (ann ? "ברית המילה " + (adult ? "שלי" : "של בננו") + " תתקיים אי״ה:" :
+        "הננו שמחים להזמינכם לברית המילה " + (adult ? "שלי" : "של בננו") + ":");
+      if (dt) when = days[dt.getUTCDay()] + " " + (r.hebrewDate || hebDate(r.brisDate));
+    } else {
+      first = "With thanks to Hashem, " + (ann ? (adult ? "my bris" : "the bris of our son") + " will take place, G-d willing:" :
+        "please join us for " + (adult ? "my bris" : "the bris of our son") + ":");
+      if (dt) when = dt.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric", timeZone:"UTC"});
+    }
+    return [first + "\n", when, inviteTimeOf(r), invitePlaceOf(r)].filter(Boolean).join("\n") +
+      (String(r.inviteNote || "").trim() ? "\n\n" + String(r.inviteNote).trim() : "") +
+      (inviteFrom(r, he) ? "\n\n" + inviteFrom(r, he) : "") +
+      (r.inviteReplies && r.inviteId ? "\n\n" + (he ? "נשמח לדעת אם תגיעו:" : "Please let us know if you’re coming:") + "\n" + guestLink(r, gid) : "");
+  }
+
+  /* ---------- the guest list and the replies ---------- */
+  // guestlists/{family code}: the parents' list, and the key that opens the replies.
+  //   Only someone holding the family's link can reach it.
+  // invitations/{invitation id}: what a guest sees. Never the family's code.
+  // invitations/{id}/replies: each reply is locked on the guest's own device with
+  //   the invitation's public key, so a guest cannot read the others.
+  var glist = {}, greplies = {}, gunsub = [], gwatch = "";
+  function randomId(n){
+    var a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", b = crypto.getRandomValues(new Uint8Array(n)), o = "";
+    for (var i = 0; i < n; i++) o += a[b[i] % 32];
+    return o;
+  }
+  function invitePublic(r){
+    var he = cardLang(r) === "he";
+    return { kind:kindOf(r), language:r.language || "en", inviteStyle:r.inviteStyle || "", brisDate:r.brisDate || "",
+      hebrewDate:r.hebrewDate || "", inviteTime:inviteTimeOf(r), invitePlace:invitePlaceOf(r), inviteNote:String(r.inviteNote || "").trim(),
+      cardFrom:he ? "" : inviteFrom(r, false), cardFromHebrew:he ? inviteFrom(r, true) : "",
+      cardShowMohel:!!r.cardShowMohel, mohel:r.cardShowMohel ? r.mohel || "" : "", mohelHebrew:r.cardShowMohel ? r.mohelHebrew || "" : "",
+      open:!!r.inviteReplies };
+  }
+  function guestLink(r, gid){
+    return location.origin + location.pathname.replace(/index\.html$/, "") + "?i=" + r.inviteId + (gid ? "&g=" + gid : "");
+  }
+  function b64(buf){ var s = "", u = new Uint8Array(buf); for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
+  function unb64(t){ return Uint8Array.from(atob(t), function(c){ return c.charCodeAt(0); }); }
+  var RSA = {name:"RSA-OAEP", hash:"SHA-256"};
+  async function lockReply(pubJwk, obj){
+    var pk = await crypto.subtle.importKey("jwk", JSON.parse(pubJwk), RSA, false, ["encrypt"]);
+    var k = await crypto.subtle.generateKey({name:"AES-GCM", length:256}, true, ["encrypt"]);
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    var ct = await crypto.subtle.encrypt({name:"AES-GCM", iv:iv}, k, new TextEncoder().encode(JSON.stringify(obj)));
+    var wk = await crypto.subtle.encrypt(RSA, pk, await crypto.subtle.exportKey("raw", k));
+    return [b64(wk), b64(iv), b64(ct)].join(".");
+  }
+  async function openReply(priv, text){
+    var p = String(text).split(".").map(unb64);
+    var raw = await crypto.subtle.decrypt(RSA, priv, p[0]);
+    var k = await crypto.subtle.importKey("raw", raw, {name:"AES-GCM"}, false, ["decrypt"]);
+    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM", iv:p[1]}, k, p[2])));
+  }
+  function listOf(code){ return glist[code] || (glist[code] = {guests:[], hide:[]}); }
+  function saveGuests(code){
+    var r = byCode(code), g = listOf(code); if (!r) return;
+    g.owner = r.owner || "";
+    if (!db) { renderGuests(); return; }
+    db.collection("guestlists").doc(code).set(g).catch(function(e){ toast("Could not save: " + (e && e.code ? e.code : "error")); });
+    renderGuests();
+  }
+  function stopGuests(){ gunsub.forEach(function(f){ try { f(); } catch (e){} }); gunsub = []; gwatch = ""; }
+  // Runs on the parents' link only, never in the mohel's workspace.
+  function watchGuests(r){
+    if (!db || user || !r) return;
+    var want = r.code + "/" + (r.inviteId || "");
+    if (gwatch === want) return;
+    stopGuests(); gwatch = want;
+    gunsub.push(db.collection("guestlists").doc(r.code).onSnapshot(function(snap){
+      if (snap.exists) glist[r.code] = Object.assign({guests:[], hide:[]}, snap.data());
+      openAll(r.code); renderGuests();
+    }, function(){}));
+    if (r.inviteId) gunsub.push(db.collection("invitations").doc(r.inviteId).collection("replies").onSnapshot(function(snap){
+      greplies[r.code] = greplies[r.code] || {raw:{}, open:{}};
+      snap.docs.forEach(function(d){ greplies[r.code].raw[d.id] = d.data(); });
+      openAll(r.code);
+    }, function(){}));
+  }
+  async function openAll(code){
+    var g = glist[code], R = greplies[code]; if (!g || !g.priv || !R) return;
+    try {
+      var priv = await crypto.subtle.importKey("jwk", JSON.parse(g.priv), RSA, false, ["decrypt"]);
+      for (var id in R.raw){
+        if (id in R.open) continue;
+        R.open[id] = null;
+        try {
+          var o = await openReply(priv, R.raw[id].c);
+          R.open[id] = {id:id, at:String(R.raw[id].at || ""), name:String(o.n || "").slice(0, 80), yes:!!o.y,
+            n:Math.min(50, Math.max(1, parseInt(o.c, 10) || 1)), g:String(o.g || ""), w:String(o.w || id)};
+        } catch (e){}
+      }
+    } catch (e){}
+    renderGuests();
+  }
+  function sameName(a, b){
+    var f = function(t){ return String(t || "").toLowerCase().replace(/[.,'’"׳״]/g, "").replace(/\s+/g, " ").trim(); };
+    return !!f(a) && f(a) === f(b);
+  }
+  // The list as it stands: what the parents typed, joined with the replies.
+  // The latest word wins, whether it came from the guest or from the parents.
+  function guestRows(code){
+    var g = listOf(code), R = greplies[code], last = {}, extra = [];
+    var rows = (g.guests || []).map(function(x){ return {id:x.id, name:x.name, s:x.s || "", n:x.n || 1, t:x.t || "", via:""}; });
+    if (R) Object.keys(R.open).forEach(function(id){
+      var o = R.open[id]; if (!o || (g.hide || []).indexOf(o.w) >= 0) return;
+      if (!last[o.w] || last[o.w].at < o.at) last[o.w] = o;
+    });
+    Object.keys(last).map(function(w){ return last[w]; }).sort(function(a, b){ return a.at < b.at ? -1 : 1; }).forEach(function(o){
+      var hit = rows.filter(function(x){ return (o.g && x.id === o.g) || (!o.g && sameName(x.name, o.name)); })[0];
+      if (hit && hit.w && hit.w !== o.w && !sameName(hit.as, o.name)) hit = null;       // a forwarded link: keep both people
+      if (!hit){ extra.push({id:"", w:o.w, name:o.name || "No name", s:o.yes ? "yes" : "no", n:o.n, via:"new"}); return; }
+      hit.w = o.w; hit.as = o.name;
+      if (o.at >= hit.t){ hit.s = o.yes ? "yes" : "no"; hit.n = o.n; hit.via = "reply"; hit.t = o.at; }
+    });
+    return rows.concat(extra);
+  }
+  function guestPanel(r){
+    if (user) return '<p class="hint">The parents keep their guest list on their own link. Guests’ names are not shown to the mohel.</p>';
+    return '<label class="check" style="margin-bottom:14px"><input type="checkbox" id="gReplies"' + (r.inviteReplies ? ' checked' : '') + '>' +
+        '<span>Let guests reply whether they’re coming. A link to reply is added to the words that go with the invitation.</span></label>' +
+      '<div id="guestSum"></div>' +
+      '<div class="field"><label for="gAdd">Add guests, one on each line</label>' +
+        '<textarea id="gAdd" rows="3" dir="auto" placeholder="The Weiss family&#10;Uncle Dovid"></textarea></div>' +
+      '<div class="actions" style="margin-bottom:14px"><button class="btn small" data-gact="add">Add to the list</button></div>' +
+      '<div id="guestRows"></div>' +
+      '<p class="hint" style="margin-top:14px">Anyone who has this private link can see the list, so keep the link to yourselves and send guests only the invitation. ' +
+      'Guests can’t see the list or each other’s replies. The list is deleted about a month after the bris.</p>';
+  }
+  function renderGuests(){
+    var box = $("guestRows"), r = familyCode ? byCode(familyCode) : null; if (!box || !r || box.contains(document.activeElement) && /^(INPUT)$/.test(document.activeElement.tagName)) return;
+    var rows = guestRows(r.code), c = {yes:0, no:0, wait:0};
+    rows.forEach(function(x){ if (x.s === "yes") c.yes += x.n; else if (x.s === "no") c.no++; else c.wait++; });
+    $("guestSum").innerHTML = rows.length ? '<div class="gsum"><span><b>' + c.yes + '</b>' + (c.yes === 1 ? 'person' : 'people') + ' coming</span><span><b>' + c.no +
+      '</b>can’t come</span><span><b>' + c.wait + '</b>no answer yet</span></div>' : '';
+    box.innerHTML = rows.map(function(x){
+      var k = x.id ? 'data-gid="' + esc(x.id) + '"' : 'data-gw="' + esc(x.w) + '"';
+      return '<div class="grow" ' + k + '><div class="gname" dir="auto">' + esc(x.name) +
+        (x.via ? '<small dir="ltr">' + (x.via === "new" ? 'Replied; not on your list' : 'Replied' + (x.as && !sameName(x.as, x.name) ? ' as ' + esc(x.as) : '')) + '</small>' : '') + '</div>' +
+        '<select data-gset="s" aria-label="Coming?">' + [["","No answer"],["yes","Coming"],["no","Can’t come"]].map(function(o){
+          return '<option value="' + o[0] + '"' + (x.s === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join("") + '</select>' +
+        '<input data-gset="n" type="number" min="1" max="50" value="' + x.n + '" aria-label="How many people"' + (x.s === "yes" ? '' : ' style="visibility:hidden"') + '>' +
+        (x.id ? '<button class="btn ghost small" data-gact="send">Send</button>' : '<button class="btn ghost small" data-gact="keep">Add</button>') +
+        '<button class="delbtn" data-gact="del" title="Remove" aria-label="Remove ' + esc(x.name) + '">&times;</button></div>';
+    }).join("");
+  }
+  async function turnReplies(on){
+    var r = byCode(familyCode); if (!r) return;
+    captureInvite(r);
+    r.inviteReplies = on;
+    if (!on || r.inviteId){ await persist(r); render(); return; }
+    var kp = await crypto.subtle.generateKey({name:"RSA-OAEP", modulusLength:2048, publicExponent:new Uint8Array([1,0,1]), hash:"SHA-256"}, true, ["encrypt","decrypt"]);
+    var pub = JSON.stringify(await crypto.subtle.exportKey("jwk", kp.publicKey)), g = listOf(r.code);
+    g.priv = JSON.stringify(await crypto.subtle.exportKey("jwk", kp.privateKey)); g.owner = r.owner || "";
+    r.inviteId = randomId(14);
+    var ok = await persist(r, function(batch, inv){
+      inv.key = pub;
+      batch.set(db.collection("inviteKeys").doc(r.inviteId), {code:r.code, owner:g.owner});
+      batch.set(db.collection("guestlists").doc(r.code), g);
+    });
+    if (ok === false){ r.inviteId = ""; r.inviteReplies = false; delete g.priv; }
+    render();
+  }
+  function guestAction(btn){
+    var act = btn.getAttribute("data-gact"), r = byCode(familyCode); if (!r) return;
+    var g = listOf(r.code), row = btn.closest(".grow");
+    var gid = row && row.getAttribute("data-gid"), gw = row && row.getAttribute("data-gw");
+    if (act === "add"){
+      var names = $("gAdd").value.split(/\n/).map(function(t){ return t.trim().replace(/\s+/g, " ").slice(0, 80); }).filter(Boolean), added = 0;
+      names.forEach(function(nm){
+        if (g.guests.some(function(x){ return sameName(x.name, nm); })) return;
+        g.guests.push({id:randomId(6), name:nm, s:"", n:1, t:""}); added++;
+      });
+      $("gAdd").value = "";
+      if (added) saveGuests(r.code);
+      if (names.length > added) toast((names.length - added) + " already on the list");
+    }
+    else if (act === "keep"){
+      var x = guestRows(r.code).filter(function(q){ return q.w === gw && !q.id; })[0];
+      if (x) g.guests.push({id:randomId(6), name:x.name, s:x.s, n:x.n, t:new Date().toISOString()});
+      g.hide = (g.hide || []).concat([gw]); saveGuests(r.code);
+    }
+    else if (act === "del"){
+      var hit = guestRows(r.code).filter(function(q){ return gid ? q.id === gid : q.w === gw && !q.id; })[0];
+      if (!hit || !confirm("Remove " + hit.name + " from the list?")) return;
+      g.guests = g.guests.filter(function(q){ return q.id !== gid; });
+      if (hit.w) g.hide = (g.hide || []).concat([hit.w]);
+      saveGuests(r.code);
+    }
+    else if (act === "send"){
+      var sec = $("viewFamily").querySelector(".invsec"), rr = sec ? inviteRec(sec) : r;
+      if (inviteMissing(rr).length){ toast("First fill in " + inviteMissing(rr).join(", ")); return; }
+      sendCard(rr, {invite:1, gid:gid}, "wa");
+      captureInvite(r); persist(r);
+    }
+  }
+  document.addEventListener("click", function(e){
+    var b = e.target.closest && e.target.closest("[data-gact]"); if (b) guestAction(b);
+  });
+  document.addEventListener("change", function(e){
+    if (e.target.id === "gReplies"){ turnReplies(e.target.checked); return; }
+    var k = e.target.getAttribute && e.target.getAttribute("data-gset"); if (!k) return;
+    var r = byCode(familyCode), row = e.target.closest(".grow"), g = listOf(r.code), gid = row.getAttribute("data-gid"), gw = row.getAttribute("data-gw");
+    var cur = guestRows(r.code).filter(function(q){ return gid ? q.id === gid : q.w === gw && !q.id; })[0]; if (!cur) return;
+    var x = g.guests.filter(function(q){ return q.id === gid; })[0];
+    if (!x){ x = {id:randomId(6), name:cur.name}; g.guests.push(x); g.hide = (g.hide || []).concat([gw]); }
+    x.s = k === "s" ? e.target.value : cur.s;
+    x.n = k === "n" ? Math.min(50, Math.max(1, parseInt(e.target.value, 10) || 1)) : cur.n;
+    x.t = new Date().toISOString();
+    e.target.blur(); saveGuests(r.code);
+  });
+  // About a month after the bris the guests' names and replies are deleted.
+  // Runs when the mohel opens the app; he never sees them.
+  var purged = {};
+  function purgeGuests(){
+    var old = addDays(todayISO(), -30), older = addDays(todayISO(), -120);
+    records.forEach(function(r){
+      if (!r.brisDate || r.brisDate >= old || purged[r.code]) return;
+      if (!r.inviteId && r.brisDate < older) return;      // long done
+      purged[r.code] = true;
+      var iid = r.inviteId, dels = [db.collection("guestlists").doc(r.code)];
+      var go = function(){
+        return dels.reduce(function(p, d){ return p.then(function(){ return d.delete(); }); }, Promise.resolve()).then(function(){
+          // only these fields; the rest of the bris record is left as it is
+          if (iid) return coll.doc(r.id).set({inviteId:"", inviteReplies:false, inviteSig:""}, {merge:true});
+        }, function(){});
+      };
+      if (!iid) { go(); return; }
+      var inv = db.collection("invitations").doc(iid);
+      inv.collection("replies").get().then(function(q){
+        q.docs.forEach(function(d){ dels.push(inv.collection("replies").doc(d.id)); });
+        dels.push(db.collection("inviteKeys").doc(iid), inv);
+      }).then(go, function(){});
+    });
+  }
+
+  /* ---------- the guest's page ---------- */
+  var guestParam = (location.search.match(/[?&]i=([A-Z0-9]{14})(?:&|$)/) || [])[1] || "";
+  var guestGid = (location.search.match(/[?&]g=([A-Z0-9]{6})(?:&|$)/) || [])[1] || "";
+  var gInv = null, gState = "load", gEdit = false;
+  function loadGuest(){
+    db.collection("invitations").doc(guestParam).get().then(function(s){
+      gInv = s.exists ? s.data() : null; gState = gInv ? "ok" : "none"; renderGuest();
+    }, function(){ gState = "err"; renderGuest(); });
+  }
+  function gSaved(){ try { return JSON.parse(localStorage.getItem("bh_reply_" + guestParam) || "null"); } catch (e){ return null; } }
+  function renderGuest(){
+    var h = '<div class="gpage">', v = $("viewGuest");
+    if (gState !== "ok"){
+      v.innerHTML = h + '<div class="empty" style="padding:56px 20px">' + (gState === "load" ? "Opening the invitation…" :
+        gState === "none" ? "This invitation is no longer here." : "The invitation could not be opened. Please try again.") + '</div></div>';
+      return;
+    }
+    var he = cardLang(gInv) === "he", was = gSaved(), T = function(e, x){ return he ? x : e; };
+    h += '<div class="cardscale">' + cardHtml(gInv, {invite:1}) + '</div><div class="panel"' + (he ? ' dir="rtl"' : '') + '><div class="section">';
+    if (gInv.brisDate < todayISO()) h += '<p>' + T("The bris has already taken place. Mazel tov!", "הברית כבר התקיימה. מזל טוב!") + '</p>';
+    else if (!gInv.open) h += '<p>' + T("No reply is needed.", "אין צורך להשיב.") + '</p>';
+    else if (was && !gEdit){
+      h += '<h3>' + T("Thank you", "תודה רבה") + '</h3><p>' + (was.y
+          ? T("Your reply was sent: coming, " + was.c + (was.c === 1 ? " person." : " people."), "תשובתכם נשלחה: מגיעים, מספר אנשים: " + was.c)
+          : T("Your reply was sent: can’t come.", "תשובתכם נשלחה: לא נוכל להגיע.")) + '</p>' +
+        '<div class="actions" style="margin-top:12px"><button class="btn ghost small" id="gChange">' + T("Change my reply", "שינוי התשובה") + '</button></div>';
+    } else {
+      h += '<h3>' + T("Will you be coming?", "האם תגיעו?") + '</h3>' +
+        '<div class="field"><label for="gName">' + T("Your name", "שם") + '</label><input id="gName" maxlength="80" dir="auto" autocomplete="name" value="' + esc(was ? was.n : "") + '"></div>' +
+        '<div class="gyes"><label><input type="radio" name="gy" value="1"' + (was && was.y ? ' checked' : '') + '>' + T("Yes, coming", "כן, נגיע") + '</label>' +
+        '<label><input type="radio" name="gy" value="0"' + (was && !was.y ? ' checked' : '') + '>' + T("Can’t come", "לא נוכל") + '</label></div>' +
+        '<div class="field" id="gNumBox"' + (was && was.y ? '' : ' hidden') + '><label for="gNum">' + T("How many people, including you?", "כמה אנשים, כולל אתכם?") + '</label><input id="gNum" type="number" min="1" max="50" value="' + (was ? was.c : 1) + '"></div>' +
+        '<div class="actions"><button class="btn" id="gSend">' + T("Send my reply", "שליחת התשובה") + '</button></div>' +
+        '<p class="hint" style="margin-top:12px">' + T("Your reply goes to the family. Other guests can’t see it.", "התשובה מגיעה למשפחה. אורחים אחרים אינם רואים אותה.") + '</p>';
+    }
+    v.innerHTML = h + '</div></div></div>';
+    if ($("gChange")) $("gChange").onclick = function(){ gEdit = true; renderGuest(); };
+    v.querySelectorAll('[name="gy"]').forEach(function(x){ x.onchange = function(){ $("gNumBox").hidden = x.value !== "1"; }; });
+    if ($("gSend")) $("gSend").onclick = function(){
+      var nm = $("gName").value.trim(), y = v.querySelector('[name="gy"]:checked');
+      if (!nm){ toast(T("Please write your name", "נא למלא שם")); $("gName").focus(); return; }
+      if (!y){ toast(T("Please choose whether you’re coming", "נא לבחור אם תגיעו")); return; }
+      var b = $("gSend"); b.disabled = true;
+      var o = {n:nm, y:y.value === "1" ? 1 : 0, c:Math.min(50, Math.max(1, parseInt($("gNum").value, 10) || 1)), g:guestGid, w:(was && was.w) || randomId(10)};
+      lockReply(gInv.key, o).then(function(c){
+        return db.collection("invitations").doc(guestParam).collection("replies").doc(randomId(16)).set({c:c, at:new Date().toISOString()});
+      }).then(function(){
+        try { localStorage.setItem("bh_reply_" + guestParam, JSON.stringify(o)); } catch (e){}
+        gEdit = false; renderGuest();
+        if (!gSaved()) toast(T("Your reply was sent. Thank you!", "התשובה נשלחה. תודה!"));
+      }, function(){ b.disabled = false; toast(T("Could not send. Please try again.", "השליחה נכשלה. נסו שוב.")); });
+    };
+  }
+
+  // The baby's picture stays on the device it was chosen on. It is never saved
+  // to the database, because anyone with the family's link can open the bris.
+  var photos = {};      // code -> {src, z, x, y, img} or null
+  function photoOf(code){
+    if (code in photos) return photos[code];
+    photos[code] = null;
+    try {
+      var o = JSON.parse(localStorage.getItem("bh_photo_" + code) || "null");
+      if (o && /^data:image\/jpeg/.test(o.src)) loadPhoto(code, o);
+    } catch (e) {}
+    return photos[code];
+  }
+  function loadPhoto(code, o){
+    var im = new Image();
+    im.onload = function(){ o.img = im; photos[code] = o; refreshInvites(); };
+    im.src = o.src;
+  }
+  function keepPhoto(code){
+    var o = photos[code];
+    try {
+      if (o) localStorage.setItem("bh_photo_" + code, JSON.stringify({src:o.src, z:o.z, x:o.x, y:o.y}));
+      else localStorage.removeItem("bh_photo_" + code);
+    } catch (e) {}
+  }
+  // The chosen part of the picture, as a square; the card shows it in a circle.
+  function photoCrop(code){
+    var o = photoOf(code); if (!o || !o.img) return null;
+    var w = o.img.naturalWidth, h = o.img.naturalHeight, side = Math.min(w, h) / (o.z || 1);
+    var c = document.createElement("canvas"); c.width = c.height = 560;
+    c.getContext("2d").drawImage(o.img, (w - side) * o.x, (h - side) * o.y, side, side, 0, 0, 560, 560);
+    return c;
+  }
+  function choosePhoto(code, file){
+    if (!file) return;
+    var url = URL.createObjectURL(file), im = new Image();
+    im.onload = function(){
+      var k = Math.min(1, 1200 / Math.max(im.naturalWidth, im.naturalHeight));
+      var c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+      var x = c.getContext("2d");
+      x.fillStyle = "#F7F3EA"; x.fillRect(0, 0, c.width, c.height);
+      x.drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      var o = {src:c.toDataURL("image/jpeg", .86), z:1, x:.5, y:.5}, i2 = new Image();
+      i2.onload = function(){ o.img = i2; photos[code] = o; keepPhoto(code); refreshInvites(); };
+      i2.src = o.src;
+    };
+    im.onerror = function(){ URL.revokeObjectURL(url); toast("That file could not be opened as a picture. Try a JPG or PNG."); };
+    im.src = url;
+  }
+
+  function inviteSection(r, fam){
+    var F = fam ? ffield : field, pre = fam ? "ff_" : "f_";
+    if (!r.brisDate) return '<p class="hint">Set the date of the bris first.</p>';
+    return '<div class="invsec" data-code="' + esc(r.code) + '" data-fam="' + (fam ? 1 : "") + '">' +
+      '<div class="grid2">' +
+      '<div class="field"><label for="' + pre + 'inviteStyle">Wording</label><select id="' + pre + 'inviteStyle" data-field="inviteStyle">' +
+        [["", "Inviting: “Please join us for the bris”"], ["announce", "Announcing: “The bris will take place”"]].map(function(o){
+          return '<option value="' + o[0] + '"' + ((r.inviteStyle || "") === o[0] ? " selected" : "") + '>' + esc(o[1]) + '</option>'; }).join("") +
+      '</select></div>' +
+      F("inviteTime", "Time" + (fam ? " (e.g. 9:30 in the morning)" : " (blank: " + (r.brisTime || "the time on the honor cards") + ")"), fam ? inviteTimeOf(r) : r.inviteTime) +
+      F("invitePlace", "Place and address" + (fam ? "" : " (blank: " + (r.cardPlace || r.place || "the place on the honor cards") + ")"), fam ? invitePlaceOf(r) : r.invitePlace) +
+      F("inviteNote", "Another line, if you like (e.g. A seudah will follow)", r.inviteNote) +
+      '</div>' +
+      '<div class="invwrap"><div class="invprev"></div><div class="invside">' +
+        '<div class="invphoto"></div><div class="invdo"></div></div></div></div>';
+  }
+  function invitePhotoHtml(code){
+    var baby = !isAdult(byCode(code) || {});
+    var o = photoOf(code), id = "invpic_" + code;
+    var rng = function(k, l, a, b){ return '<label>' + l + '<input type="range" data-invcrop="' + k + '" min="' + a + '" max="' + b + '" step="0.01" value="' + o[k] + '"></label>'; };
+    return '<div class="subhead" style="margin-top:0">' + (baby ? 'The baby’s picture' : 'A picture') + ' (optional)</div>' +
+      (o ? '<div class="invcrop">' + rng("z", "Closer", 1, 4) + rng("x", "Left / right", 0, 1) + rng("y", "Up / down", 0, 1) + '</div>' : '') +
+      '<div class="actions"><button class="btn ghost small" data-invact="pick">' + (o ? 'Choose a different picture' : 'Add a picture') + '</button>' +
+      (o ? '<button class="btn ghost small" data-invact="nopic">Remove it</button>' : '') + '</div>' +
+      '<input type="file" accept="image/*" data-invfile hidden aria-label="The baby’s picture">' +
+      '<p class="hint" style="margin:8px 0 18px">The picture stays on this device. It isn’t saved in the app; only the people you send the invitation to will see it.</p>';
+  }
+  function inviteDoHtml(r, fam){
+    var miss = inviteMissing(r);
+    if (miss.length) return '<div class="note">Before it can be sent, fill in ' + esc(miss.join(", ").replace(/, ([^,]*)$/, " and $1")) + '.</div>';
+    return '<p class="hint" style="margin-bottom:10px">Check the date, time and address before you send it.</p>' +
+      '<div class="actions"><button class="btn small" data-invact="wa">WhatsApp</button>' +
+      '<button class="btn small" data-invact="mail">Email</button>' +
+      '<button class="btn ghost small" data-invact="send">Save picture</button>' +
+      '<button class="btn ghost small" data-invact="copy">Copy the words</button>' +
+      '<button class="btn ghost small" data-invact="print">Print</button></div>';
+  }
+  // The bris as it stands in the boxes right now, saved or not.
+  function inviteRec(sec){
+    var r = byCode(sec.getAttribute("data-code")); if (!r) return null;
+    r = JSON.parse(JSON.stringify(r));
+    if (sec.getAttribute("data-fam")) captureInvite(r);
+    else sec.querySelectorAll("[data-field]").forEach(function(el){ r[el.getAttribute("data-field")] = el.value; });
+    return r;
+  }
+  function captureInvite(rec){
+    captureFamilyInputs(rec);
+    if ($("langSel")) rec.language = $("langSel").value;
+    if ($("afterLiving")) rec.namedAfterLiving = $("afterLiving").checked;
+  }
+  function refreshInvite(sec, photoToo){
+    var r = inviteRec(sec); if (!r) return;
+    if (photoToo) sec.querySelector(".invphoto").innerHTML = invitePhotoHtml(r.code);
+    sec.querySelector(".invprev").innerHTML = '<div class="cardscale">' + cardHtml(r, {invite:1}) + '</div>';
+    var d = inviteDoHtml(r), box = sec.querySelector(".invdo");
+    if (box.getAttribute("data-h") !== d){ box.innerHTML = d; box.setAttribute("data-h", d); }
+  }
+  function refreshInvites(){ document.querySelectorAll(".invsec").forEach(function(s){ refreshInvite(s, true); }); }
+  function inviteAction(sec, act){
+    var r = inviteRec(sec), code = sec.getAttribute("data-code"); if (!r) return;
+    if (act === "pick"){ sec.querySelector("[data-invfile]").click(); return; }
+    if (act === "nopic"){ photos[code] = null; keepPhoto(code); refreshInvites(); return; }
+    if (inviteMissing(r).length) return;
+    if (act === "print") printCards(r, [{invite:1}]);
+    else if (act === "copy"){
+      if (navigator.clipboard && navigator.clipboard.writeText)
+        navigator.clipboard.writeText(guestMessage(r)).then(function(){ toast("The words are copied"); }, function(){ toast("Copy blocked by the browser"); });
+      else toast("Copy is not available here");
+    }
+    else sendCard(r, {invite:1}, act === "send" ? "" : act);
+    if (sec.getAttribute("data-fam")){           // keep what they typed for next time
+      var rec = byCode(code); captureInvite(rec); persist(rec);
+    }
+  }
+  document.addEventListener("click", function(e){
+    var b = e.target.closest && e.target.closest("[data-invact]"); if (!b) return;
+    inviteAction(b.closest(".invsec"), b.getAttribute("data-invact"));
+  });
+  document.addEventListener("change", function(e){
+    if (!e.target.hasAttribute) return;
+    if (e.target.hasAttribute("data-invfile")) choosePhoto(e.target.closest(".invsec").getAttribute("data-code"), e.target.files[0]);
+    else if (e.target.hasAttribute("data-invcrop")) keepPhoto(e.target.closest(".invsec").getAttribute("data-code"));
+  });
+  document.addEventListener("input", function(e){
+    if (!e.target.closest || e.target.hasAttribute("data-invfile")) return;
+    var sec = e.target.closest(".invsec"), crop = e.target.getAttribute("data-invcrop");
+    if (crop){ var o = photoOf(sec.getAttribute("data-code")); if (o) o[crop] = +e.target.value; }
+    if (!sec && $("viewFamily").contains(e.target)) sec = $("viewFamily").querySelector(".invsec");
+    if (sec) refreshInvite(sec);
+  });
 
   /* ---------- family form ---------- */
   function renderFamily(){
@@ -1971,6 +2522,10 @@ table.honors .step{
       h += '<div class="panel" style="margin-top:18px"><div class="section"><h3>Your honor cards</h3>' +
         '<p class="hint" style="margin-bottom:13px">A card for each person you are honoring, to send before the bris. ' +
         'Changes you make above show here once you press save.</p>' + cardsSection(r, true) + '</div></div>';
+      if (r.brisDate >= todayISO()) h += '<div class="panel" style="margin-top:18px"><div class="section"><h3>Invite everyone</h3>' +
+        '<p class="hint" style="margin-bottom:13px">One invitation to send to all your family and friends. You choose who gets it. To keep track of who is coming, use the guest list below.</p>' +
+        inviteSection(r, true) + '</div></div>' +
+        '<div class="panel" style="margin-top:18px"><div class="section"><h3>Guest list</h3>' + guestPanel(r) + '</div></div>';
     }
 
     $("viewFamily").innerHTML = h + '</div>';
@@ -2121,6 +2676,7 @@ table.honors .step{
         if (c.id === id) c.label = el.value.trim();
       });
     });
+    normInvite(rec);
   }
 
   function ffield(name, label, value, type){
@@ -3001,6 +3557,13 @@ table.honors .step{
 
   /* ---------- render ---------- */
   function render(){
+    if (guestParam){
+      ["viewJoin","viewWork","viewFamily","viewMe","viewPinkes"].forEach(function(id){ $(id).hidden = true; });
+      $("tabWork").parentNode.hidden = true; $("signIn").hidden = true; $("signOut").hidden = true;
+      document.querySelector(".topbar").style.display = "none";   // guests see no app name
+      $("viewGuest").hidden = false; renderGuest();
+      return;
+    }
     var joining = (user && joinNeeded) || (!user && inviteParam && !familyCode);
     $("viewJoin").hidden = !joining;
     if (joining){
@@ -3028,6 +3591,8 @@ table.honors .step{
     else if (view === "me") renderProfile();
     else if (view === "pinkes") renderPinkes();
     else renderFamily();
+    refreshInvites();
+    if (view === "family"){ watchGuests(byCode(familyCode)); renderGuests(); }
   }
 
   /* ---------- events ---------- */
@@ -3368,6 +3933,7 @@ table.honors .step{
   auth = firebase.auth();
   db = firebase.firestore();
   coll = db.collection("brissen");
+  if (guestParam){ loadGuest(); render(); return; }
   var unsub = [];
   function stopAll(){ unsub.forEach(function(f){ try{ f(); }catch(e){} }); unsub = []; }
 
@@ -3442,6 +4008,7 @@ table.honors .step{
         return r;
       });
       moving.forEach(function(id){ var r = byId(id); if (r) persist(r); });
+      purgeGuests();
       if (!selectedId && records.length) selectedId = visible().length ? visible()[0].id : records[0].id;
       keepFocus(render);   // a save shouldn't throw him out of the box he moved to
     }, function(e){
