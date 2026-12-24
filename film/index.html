@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Brit Honor — the film</title>
-<meta name="claude:search" content="A short self-playing animated film, about a minute and a half, showing how a mohel's honor service works: the parents' call, one link, planning the kibudim, honor cards sent by WhatsApp, the signed certificate with every honoree, the pinkes and mazel tov reminders. Plays on its own with captions, a progress bar and spoken narration, like an explainer video.">
+<meta name="claude:search" content="A short self-playing animated film, about two minutes, showing how a mohel's honor service works: the parents' call, one link, planning the kibudim, honor cards sent by WhatsApp, an invitation with the baby's picture, a guest list with replies, the signed certificate with every honoree, the pinkes and mazel tov reminders. Plays on its own with captions, a progress bar and spoken narration, like an explainer video.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Frank+Ruhl+Libre:wght@400;500;700&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -107,6 +107,22 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--ui);over
 .below .gr{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.4cqw 1.6cqw;font-size:1.1cqw}
 .below .gr div{display:flex;justify-content:space-between;border-bottom:1px dotted rgba(217,185,138,.5);padding-bottom:.25cqw}
 .below .gr span:first-child{color:#D9C7B2}
+/* the invitation, with the baby's picture (a drawing, not a real child) */
+.inv{position:relative;width:27cqw;aspect-ratio:5/7;background:var(--cream);border:.35cqw solid var(--wine);padding:.55cqw;box-shadow:0 1.6cqw 3.4cqw rgba(0,0,0,.4)}
+.inv>div{height:100%;border:1px solid var(--wine);display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;padding:1.3cqw .8cqw;color:var(--dark)}
+.inv p{margin:0}
+.inv .g{font:1.3cqw var(--heb);color:var(--wine)}
+.inv .ph{width:10.4cqw;height:10.4cqw;border-radius:50%;overflow:hidden;display:block;flex:none}
+.inv .th{font:.8cqw var(--serif);letter-spacing:.17em;color:var(--mut)}
+.inv .j{font:italic 1.35cqw var(--serif)}
+.inv .b{font:600 3cqw/1.1 var(--serif);letter-spacing:.08em;color:var(--wine)}
+.inv .s{font:1.25cqw/1.4 var(--serif)}
+.pick{position:absolute;right:0;top:17%;background:var(--paper);color:var(--dark);border-radius:.8cqw;padding:.8cqw 1.3cqw;font:600 1.3cqw var(--ui);box-shadow:0 .8cqw 1.8cqw rgba(0,0,0,.35)}
+/* the guest list */
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:.8cqw;margin-bottom:.8cqw;text-align:center;color:var(--cream);font-size:1.3cqw}
+.sum b{display:block;font:500 4.2cqw/1 var(--serif)}
+.sum div{background:rgba(247,243,234,.12);border-radius:.8cqw;padding:1cqw}
+.chip.yes{background:var(--wa);color:#1E5A34}
 /* pinkes and reminders */
 .list{width:44cqw}
 .li{background:var(--paper);border-radius:.8cqw;padding:1cqw 1.4cqw;margin-bottom:.8cqw;display:flex;justify-content:space-between;align-items:center;box-shadow:0 .6cqw 1.4cqw rgba(0,0,0,.25);font-size:1.5cqw;color:var(--dark)}
@@ -152,7 +168,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--ui);over
       <div class="said me f" style="--d:7.2s">“When would you like the bris?”</div></div></div></div>
 </section>
 
-<section class="scene full title" data-t="6" data-say="When the mohel honors the family. How it works, in about a minute and a half.">
+<section class="scene full title" data-t="6" data-say="When the mohel honors the family. How it works, in about two minutes.">
   <div class="cap"><p class="heb a" style="--d:.1s">בשעה טובה</p><h1 class="a" style="--d:.3s">When the mohel<br>honors the family</h1><p class="a" style="--d:.7s">How it works, from the first call to the bar mitzvah</p></div>
 </section>
 
@@ -200,7 +216,27 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--ui);over
     <div class="bub pop" style="--d:3s">Mazel tov! It is my zechus.</div></div></div></div></div>
 </section>
 
-<section class="scene" data-t="9">
+<section class="scene" data-t="8" data-clip="13" data-say="An invitation for everyone, with the baby's picture.">
+  <div class="cap"><p class="k a">Step 7</p><h2 class="a" style="--d:.15s">An invitation for everyone</h2><p class="a" style="--d:.3s">One card for all the family and friends, in English or Hebrew. With the baby’s picture, if the parents like.</p></div>
+  <div class="vis"><div class="inv a" style="--d:.4s"><div>
+    <p class="g">בשעה טובה</p>
+    <svg class="ph pop" style="--d:2s" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#DCE8F0"/><path d="M8 100C8 66 28 54 50 54s42 12 42 46z" fill="#FFFDF8"/><path d="M22 100C26 76 40 66 62 60M50 100C54 84 66 74 84 70" fill="none" stroke="#D5DDE3" stroke-width="1.6"/><circle cx="50" cy="42" r="23" fill="#F3CDB2"/><path d="M26.5 38C27 20 39 13 50 13s23 7 23.5 25C64 31 36 31 26.5 38z" fill="#A9C6DA"/><path d="M26.5 38C36 31 64 31 73.5 38" fill="none" stroke="#8FB2CA" stroke-width="2.4"/><path d="M36 44q4 3.5 8 0M56 44q4 3.5 8 0" fill="none" stroke="#6B4A3A" stroke-width="1.5" stroke-linecap="round"/><path d="M46 54q4 3 8 0" fill="none" stroke="#B4695A" stroke-width="1.5" stroke-linecap="round"/><circle cx="35" cy="50" r="3.4" fill="#EBB39B"/><circle cx="65" cy="50" r="3.4" fill="#EBB39B"/></svg>
+    <div><p class="th">WITH THANKS TO HASHEM</p><p class="j">please join us for</p><p class="b">THE BRIS</p><p class="j">of our son</p></div>
+    <p class="s">Tuesday · 16 Cheshvan 5787<br>Khal Bais Yisroel</p><p class="s">Yankel &amp; Rivky Klein</p></div></div>
+    <div class="pick pop" style="--d:1.5s">+ Add the baby’s picture</div></div>
+</section>
+
+<section class="scene" data-t="8" data-clip="14" data-say="And the parents see who is coming.">
+  <div class="cap"><p class="k a">Step 8</p><h2 class="a" style="--d:.15s">Who is coming</h2><p class="a" style="--d:.3s">Guests reply from the invitation. The parents see the list and the count on their own private link.</p></div>
+  <div class="vis"><div class="list">
+    <div class="sum a" style="--d:.4s"><div><b class="f" style="--d:3.6s">8</b>people coming</div><div><b class="f" style="--d:3.6s">1</b>can’t come</div><div><b class="f" style="--d:3.6s">1</b>no answer yet</div></div>
+    <div class="li a" style="--d:.6s"><span>The Roth family</span><span class="chip yes pop" style="--d:1.5s">Coming · 6</span></div>
+    <div class="li a" style="--d:.8s"><span>Zeide &amp; Bubby Klein</span><span class="chip yes pop" style="--d:2.1s">Coming · 2</span></div>
+    <div class="li a" style="--d:1s"><span>Uncle Dovid</span><span class="chip pop" style="--d:2.7s">Can’t come</span></div>
+    <div class="li a" style="--d:1.2s"><span>The Stern family</span><span class="chip" style="background:none;color:var(--mut)">No answer yet</span></div></div></div>
+</section>
+
+<section class="scene" data-t="9" data-clip="8">
   <div class="cap"><p class="k a">Before the bris</p><h2 class="a" style="--d:.15s">No one left guessing</h2><p class="a" style="--d:.3s">Every honoree knows his kibud ahead of time and comes prepared. Nobody wonders whether he was forgotten.</p></div>
   <div class="vis"><div class="list">
     <div class="li a" style="--d:.6s"><span>Knows his honor before the bris</span><span class="tick pop" style="--d:1.2s">✓</span></div>
@@ -209,7 +245,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--ui);over
     <div class="li pop" style="--d:4.6s;background:var(--wa)"><span style="font-size:1.35cqw"><b>Zeide:</b> Sandek! I will be there early. Mazel tov, it is my zechus.</span></div></div></div>
 </section>
 
-<section class="scene" data-t="9" data-say="After the bris, the certificate. Signed by the mohel, and under it, every honoree, remembered.">
+<section class="scene" data-t="9" data-clip="9" data-say="After the bris, the certificate. Signed by the mohel, and under it, every honoree, remembered.">
   <div class="cap"><p class="k a">After the bris</p><h2 class="a" style="--d:.15s">A signed certificate, and every honoree remembered</h2><p class="a" style="--d:.3s">His signature goes on by itself. The frame closes, and the kibudim follow underneath.</p></div>
   <div class="vis" style="flex-direction:column">
     <div class="cert a" style="--d:.2s"><div class="in"><div class="t">תעודת ברית</div><div class="et">CERTIFICATE OF BRIS MILAH</div>
@@ -222,7 +258,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--ui);over
   </div>
 </section>
 
-<section class="scene" data-t="8" data-say="Every bris goes into the mohel's private pinkes. He can bring in his whole history from Excel, and send a certificate for any bris with one press.">
+<section class="scene" data-t="8" data-clip="10" data-say="Every bris goes into the mohel's private pinkes. He can bring in his whole history from Excel, and send a certificate for any bris with one press.">
   <div class="cap"><p class="k a">The mohel’s pinkes</p><h2 class="a" style="--d:.15s">His whole history, in one place</h2><p class="a" style="--d:.3s">Bring in years of brissen from Excel. Send a certificate for any of them with one press.</p></div>
   <div class="vis"><div class="file drop" style="--d:.4s">pinkes.xlsx</div><div class="list">
     <div class="li f" style="--d:1.2s"><span>Avraham Klein<small>No. 812 · Jan 12, 2014</small></span><span class="chip go pop" style="--d:3.2s">Send the certificate</span></div>
@@ -231,7 +267,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--ui);over
     <div class="li f" style="--d:1.95s"><span>Eli Gold<small>No. 405 · Mar 3, 2010</small></span><span class="chip">Certificate sent</span></div></div></div>
 </section>
 
-<section class="scene" data-t="8" data-say="And years later, a reminder: a first birthday, an upsherin, a bar mitzvah. One press sends the family a mazel tov from the mohel.">
+<section class="scene" data-t="8" data-clip="11" data-say="And years later, a reminder: a first birthday, an upsherin, a bar mitzvah. One press sends the family a mazel tov from the mohel.">
   <div class="cap"><p class="k a">Years later</p><h2 class="a" style="--d:.15s">A mazel tov, right on time</h2><p class="a" style="--d:.3s">First birthdays, upsherins and bar mitzvahs, by the Hebrew date. One press sends the family a mazel tov.</p></div>
   <div class="vis"><div class="list">
     <div class="li a" style="--d:.5s"><span>Chaim Roth<small>Dec 15 · in 5 days</small></span><span class="chip">First birthday</span></div>
@@ -240,7 +276,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--ui);over
     <div class="li pop" style="--d:2.4s;background:var(--wa)"><span style="font-size:1.35cqw">Mazel tov on Avraham’s bar mitzvah! Thirteen years ago I had the zechus to be the mohel at his bris…</span></div></div></div>
 </section>
 
-<section class="scene full title" data-t="7" data-say="The mohel's service. The family's simcha.">
+<section class="scene full title" data-t="7" data-clip="12" data-say="The mohel's service. The family's simcha.">
   <div class="cap"><h1 class="a" style="--d:.2s">The mohel’s service.<br>The family’s simcha.</h1><p class="a" style="--d:.8s">One call, one link, and every honoree holds a card that tells him what he was asked to do, and why it is a zechus.</p></div>
 </section>
 
@@ -255,7 +291,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--ui);over
   <button id="music">Background music</button><input type="file" id="musicFile" accept="audio/*" hidden>
   <div class="now" id="now" aria-live="polite"></div>
 </div>
-<p class="note">Plays by itself with sound, in about a minute and a half. Turn your speakers up. Background music: choose a song from your own computer; it plays only on your screen and is not uploaded. Click a bar to jump to a scene; the space bar pauses. All names in the film are examples.</p>
+<p class="note">Plays by itself with sound, in about two minutes. Turn your speakers up. Background music: choose a song from your own computer; it plays only on your screen and is not uploaded. Click a bar to jump to a scene; the space bar pauses. All names in the film are examples.</p>
 </div>
 
 <script>
@@ -267,9 +303,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--ui);over
   prog.innerHTML = scenes.map((s, i) => `<button class="seg" aria-label="Scene ${i + 1}: ${label(s).replace(/"/g, '&quot;')}"><i></i></button>`).join('');
   const segs = [...prog.children];
   let cur = 0, playing = false, t0 = 0, done = 0, raf = 0, sound = false;
-  // The narration: one recorded clip per scene. A scene lasts as long as its clip, and a little more.
+  // The narration: one recorded clip per scene (data-clip, or the scene's own number). A scene lasts as long as its clip, and a little more.
   sound = true;
-  const clips = scenes.map((s, i) => { const a = new Audio('audio/s' + (i + 1) + '.wav'); a.preload = 'auto'; return a; });
+  const clips = scenes.map((s, i) => { const a = new Audio('audio/s' + (s.dataset.clip || i + 1) + '.wav'); a.preload = 'auto'; return a; });
   const durOf = i => Math.max(+scenes[i].dataset.t || 7, (clips[i].duration || 0) + 1.1) * 1000;
   function hush(){ clips.forEach(a => { try { a.pause(); } catch (e) {} }); }
   // Background music the viewer picks from his own computer. It is never uploaded.
