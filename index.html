@@ -190,5 +190,13 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   <span>Brit Honor is a service of Brit for Every Jew · Monroe, NY</span>
   <span><a href="#terms">Terms and refunds</a> · <a href="#privacy">Privacy</a> · <a href="app/">Mohel sign in</a></span>
 </div></footer>
+<script>
+  // Visit counter (GoatCounter, the same account as bris-milah.com; no cookies). Only a fixed
+  // page name is sent: never the address, so no family code or invitation code can reach it.
+  // The app itself is not counted.
+  if (/^(www\.)?brithonor\.com$/.test(location.hostname) && !/^#[A-Z0-9]{6,10}$/.test(location.hash) && !/[?&]invite=/.test(location.search)) {
+    new Image().src = "https://brismilah.goatcounter.com/count?p=%2Fbrithonor.com%2F&t=Brit%20Honor%20website&rnd=" + Math.random().toString(36).slice(2);
+  }
+</script>
 </body>
 </html>
