@@ -779,6 +779,13 @@ table.honors .step{
     return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
   }
   // The certificate goes to the parents the day after the bris.
+  // A baby's name is given at the bris, so the parents are never asked for it (or for
+  // whom he is named after) before then: only from the day after, for the certificate.
+  function nameNotYet(r){ return !isAdult(r) && (!r.brisDate || r.brisDate >= todayISO()); }
+  // How the mohel's list calls a bris that has no name yet.
+  function brisTitle(r){
+    return r.childEnglish || r.childHebrew || (r.father && !isAdult(r) ? "Son of " + r.father : "Awaiting the family");
+  }
   function certDue(r){ return !!r.brisDate && r.brisDate < todayISO() && !r.certSentAt; }
   function toMail(r){ return !!((r.printRequest && r.printRequest.requestedAt) || r.printRequested) && !r.printMailedAt; }
 
@@ -965,9 +972,7 @@ table.honors .step{
     }
     $("list").innerHTML = items.map(function(r){
       var st = STATUS[r.status] || STATUS.draft;
-      var nm = r.childEnglish
-        ? '<span class="name">' + esc(r.childEnglish) + '</span>'
-        : '<span class="name pending">Awaiting the family</span>';
+      var nm = '<span class="name' + (r.childEnglish || r.childHebrew ? '' : ' pending') + '" dir="auto">' + esc(brisTitle(r)) + '</span>';
       return '<li><button class="row" data-id="' + esc(r.id) + '" aria-current="' +
         (r.id === selectedId) + '">' + nm +
         '<span class="meta"><span>' + esc(r.code) + '</span><span>' + fmtDate(r.brisDate) + '</span>' +
@@ -1114,8 +1119,8 @@ table.honors .step{
     var st = STATUS[r.status] || STATUS.draft;
     var h = '';
     h += '<div class="detail-head">' +
-      '<div class="detail-title">' + esc(r.childEnglish || "Awaiting the family") +
-        (r.childHebrew ? '<span class="heb">' + esc(r.childHebrew) + '</span>' : '') + '</div>' +
+      '<div class="detail-title">' + esc(brisTitle(r)) +
+        (r.childHebrew && r.childEnglish ? '<span class="heb">' + esc(r.childHebrew) + '</span>' : '') + '</div>' +
       '<div class="detail-sub">' + esc(r.father || "—") + ' &amp; ' + esc(r.mother || "—") +
         ' &nbsp;·&nbsp; Bris ' + fmtDate(r.brisDate) +
         ' &nbsp;·&nbsp; ' + esc(kindLabel(r)) +
@@ -1947,6 +1952,7 @@ table.honors .step{
       h += '<div class="field"><label for="' + pre + 'cardNaming">The baby’s name on the cards</label>' +
         '<select id="' + pre + 'cardNaming" data-field="cardNaming">' +
         [["", "Not on the cards (it isn’t public before the bris)"], ["line", "A blank line, to write it in by hand"], ["name", "Print his name"]]
+          .filter(function(o){ return !(fam && o[0] === "name" && r.cardNaming !== "name" && nameNotYet(r)); })
           .map(function(o){ return '<option value="' + o[0] + '"' + ((r.cardNaming || "") === o[0] ? " selected" : "") + '>' + esc(o[1]) + '</option>'; }).join("") +
         '</select></div>';
     }
@@ -2545,26 +2551,27 @@ table.honors .step{
 
     if (r.status === "issued"){ renderFamilyCert(r); return; }
 
-    var adult = isAdult(r);
+    var adult = isAdult(r), noName = nameNotYet(r);
     h += '<div class="family-hero"><div class="kicker">' + (adult && !r.childEnglish ? 'Your bris' : 'Bris of') + '</div>' +
-      '<h2>' + esc(r.childEnglish || (adult ? "Welcome" : "your son")) + '</h2>' +
-      '<p>Fill in the names below. Everything you enter appears on the honor cards ' +
+      '<h2>' + esc((!noName && r.childEnglish) || (adult ? "Welcome" : "your son")) + '</h2>' +
+      '<p>' + (noName ? 'Fill in the parents’ names and who receives each kibud. ' : 'Fill in the names below. ') + 'Everything you enter appears on the honor cards ' +
       'and on the certificate you receive afterwards.</p></div>';
 
     h += '<div class="panel"><div class="section"><h3>' + (adult ? 'About you' : 'The baby') + '</h3><div class="grid2">' +
-      ffield("childEnglish", adult ? "Your English name" : "English name", r.childEnglish) +
-      ffield("childHebrew", adult ? "Your Hebrew name" : "Hebrew name", r.childHebrew) +
+      (noName ? '' : ffield("childEnglish", adult ? "Your English name" : "English name", r.childEnglish) +
+      ffield("childHebrew", adult ? "Your Hebrew name" : "Hebrew name", r.childHebrew)) +
       ffield("dob","Date of birth", r.dob, "date") +
       ffield("familyPhone","Your phone", r.familyPhone, "tel") +
       ffield("familyEmail","Your email (optional)", r.familyEmail, "email") +
-    '</div><p class="hint" style="margin-top:6px">Your phone and email go only to your mohel. They are not shown on this page to anyone else who has the link.</p>' +
+    '</div>' + (noName ? '<p class="hint" style="margin-top:6px">We don’t ask for the baby’s name before the bris. From the day after, you can add it here for the certificate.</p>' : '') +
+    '<p class="hint" style="margin-top:6px">Your phone and email go only to your mohel. They are not shown on this page to anyone else who has the link.</p>' +
     '</div><div class="section"><h3>' + (adult ? 'Your parents <span style="text-transform:none;letter-spacing:0">(optional — for the certificate)</span>' : 'The parents') + '</h3><div class="grid2">' +
       ffield("father","Father", r.father) +
       ffield("mother","Mother", r.mother) +
       ffield("fatherHebrew","Father — Hebrew name", r.fatherHebrew) +
       ffield("motherHebrew","Mother — Hebrew name", r.motherHebrew) +
     '</div>' +
-    (adult ? '' :
+    (adult || noName ? '' :
     ffield("namedAfter","Named after (optional)", r.namedAfter) +
     '<label class="check"><input type="checkbox" id="afterLiving"' +
       (r.namedAfterLiving ? " checked" : "") + '>' +
