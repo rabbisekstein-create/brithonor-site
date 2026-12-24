@@ -364,6 +364,12 @@ table.honors .step{
 .hcard .rl{position:absolute; height:0; border-top:1px solid}
 .cardgrid{display:flex; flex-wrap:wrap; gap:20px}
 .cardbox{display:flex; flex-direction:column; gap:9px}
+.nc-heb{width:100%; max-width:330px; min-height:44px; font-size:16px; margin-top:6px}
+.ctc{border-top:1px solid #ddd; padding-top:9px; max-width:330px}
+.ctc label{display:block; font-size:13px; font-weight:600; margin-bottom:5px}
+.ctc input,.ctc select{width:100%; min-height:44px; font-size:16px}
+.ctc .btn{min-height:44px; display:inline-flex; align-items:center; text-decoration:none}
+.ctc .actions{margin-top:8px}
 .cardscale{width:288px; height:403px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,.12)}
 .cardscale .hcard{transform:scale(.6); transform-origin:0 0}
 .hcard .ph{position:absolute; border-radius:50%; object-fit:cover; box-shadow:0 0 0 3px #F7F3EA, 0 0 0 5px #7A2E2E}
@@ -1508,6 +1514,21 @@ table.honors .step{
   }
 
   // Everyone who gets a card. Someone with two kibudim gets one card naming both.
+  // An honoree's Hebrew name, if given: honors._he = {name as written: Hebrew name}.
+  // Inside honors, which the family may already write, so the rules stay as they are.
+  function hebNameOf(r, name){
+    var m = (r.honors || {})._he;
+    return m && Object.prototype.hasOwnProperty.call(m, name) && !isHeb(name) ? String(m[name] || "") : "";
+  }
+  function captureHebNames(r, box){
+    var ins = box ? box.querySelectorAll("[data-hebname]") : []; if (!ins.length) return;
+    var m = Object.assign({}, (r.honors || {})._he || {});
+    ins.forEach(function(n){ m[n.getAttribute("data-hebname")] = n.value.trim().replace(/\s+/g, " ").slice(0, 80); });
+    var now = cardPeople(r).map(function(p){ return p.name; }), out = {}, any = false;
+    now.forEach(function(k){ if (Object.prototype.hasOwnProperty.call(m, k) && m[k]){ out[k] = m[k]; any = true; } });
+    r.honors = Object.assign({}, r.honors || {});
+    if (any) r.honors._he = out; else delete r.honors._he;
+  }
   function cardPeople(r){
     var by = {}, list = [];
     honorsFor(r).forEach(function(h){
@@ -1519,7 +1540,7 @@ table.honors .step{
         else if (/^harach_/.test(f.key)) x = {en:"Harachaman", he:"הרחמן", sub:(h.label.split("— ")[1] || ""), q:"other"};
         else if (CARD_LABEL[f.key]) x = {en:CARD_LABEL[f.key][0], he:CARD_LABEL[f.key][1], q:CARD_QGROUP[f.key] || "other"};
         else x = {en:h.label, he:h.label, q:"other"};
-        if (!by[name]){ by[name] = {name:name, honors:[]}; list.push(by[name]); }
+        if (!by[name]){ by[name] = {name:name, heb:hebNameOf(r, name), honors:[]}; list.push(by[name]); }
         by[name].honors.push(x);
       });
     });
@@ -1540,7 +1561,7 @@ table.honors .step{
     }
     return "";
   }
-  function cardNamesSig(r){ return JSON.stringify(cardPeople(r).map(function(p){ return p.name; })); }
+  function cardNamesSig(r){ return JSON.stringify(cardPeople(r).map(function(p){ return p.heb ? p.name + " | " + p.heb : p.name; })); }
   function cardNamesOk(r){ return !!r.cardNamesOk && r.cardNamesOk === cardNamesSig(r); }
 
   function cardLang(r){ return ["he","lk","yi"].indexOf(r.language) !== -1 ? "he" : "en"; }
@@ -1589,7 +1610,8 @@ table.honors .step{
       if (src) quote.push({t:"\u2014 " + src, he:isHeb(src) ? 1 : 0, s:12, c:"mut", ls:.03, gap:5});
     }
     if (!he){
-      B.push([{t:"בשעה טובה", he:1, s:20, c:"acc", ls:.02}, {t:p.name, s:32, w:500, wrap:1, gap:24}]);
+      B.push([{t:"בשעה טובה", he:1, s:20, c:"acc", ls:.02}, {t:p.name, s:32, w:500, wrap:1, gap:24}]
+        .concat(p.heb ? [{t:p.heb, he:1, s:22, wrap:1, gap:5}] : []));
       b2 = [{t:"YOU HAVE BEEN HONORED TO BE", s:14, ls:.17, c:"mut"},
             {t:hon.map(function(x){ return x.en; }).join(" & ").toUpperCase(), s:one ? 45 : 34, w:600, ls:.07, c:"acc", wrap:1, lh:1.12, gap:14}];
       if (one && hon[0].sub) b2.push({t:hon[0].sub, he:1, s:20, c:"acc", gap:6});
@@ -1612,7 +1634,7 @@ table.honors .step{
       if (quote) B.push(quote);
     } else {
       var days = ["יום ראשון","יום שני","יום שלישי","יום רביעי","יום חמישי","יום שישי","שבת קודש"];
-      B.push([{t:"בשעה טובה ומוצלחת", he:1, s:20, c:"acc"}, {t:p.name, he:1, s:30, w:500, wrap:1, gap:22}]);
+      B.push([{t:"בשעה טובה ומוצלחת", he:1, s:20, c:"acc"}, {t:p.heb || p.name, he:1, s:30, w:500, wrap:1, gap:22}]);
       b2 = [{t:"הננו מתכבדים לכבד אתכם בכיבוד", he:1, s:16, c:"mut"},
             {t:hon.map(function(x){ return x.he; }).join(" ו"), he:1, s:one ? 42 : 32, w:500, c:"acc", wrap:1, lh:1.15, gap:12}];
       if (one && hon[0].sub) b2.push({t:hon[0].sub, he:1, s:20, c:"acc", gap:6});
@@ -1760,25 +1782,26 @@ table.honors .step{
 
   function cardFileName(p){ if (p.invite) return "Bris invitation.png"; return "Honor card - " + p.name.replace(/[\\\/:*?"<>|]/g, "").slice(0, 60) + ".png"; }
   // The note that goes with the card, in the parents' voice.
-  function cardMessage(r, p){
+  // noCard: for a chat opened without the picture, so it does not say a card is attached.
+  function cardMessage(r, p, noCard){
     var he = cardLang(r) === "he", adult = isAdult(r);
     var dt = r.brisDate ? new Date(r.brisDate + "T12:00:00Z") : null;
     var when = dt ? dt.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric", timeZone:"UTC"}) : "";
     var place = String(r.cardPlace || r.place || "").trim(), time = String(r.brisTime || "").trim();
     if (he){
       var from = String(r.cardFromHebrew || "").trim() || cardFromDefault(r, true);
-      return "לכבוד " + p.name + "\n\nבשעה טובה ומוצלחת! הננו מתכבדים לכבד אתכם בכיבוד " +
+      return "לכבוד " + (p.heb || p.name) + "\n\nבשעה טובה ומוצלחת! הננו מתכבדים לכבד אתכם בכיבוד " +
         p.honors.map(function(x){ return x.he + (x.sub ? " (" + x.sub + ")" : ""); }).join(" ו") +
         (adult ? " בברית המילה שלי" : " בברית המילה של בננו") +
         (dt ? ", " + (r.hebrewDate || hebDate(r.brisDate)) : "") + (place ? ", " + place : "") + (time ? ", " + time : "") +
-        ".\n\nהכרטיס מצורף." + (from ? "\n\n" + from : "");
+        "." + (noCard ? "" : "\n\nהכרטיס מצורף.") + (from ? "\n\n" + from : "");
     }
     var fromE = String(r.cardFrom || "").trim() || cardFromDefault(r, false);
     return "Dear " + p.name + ",\n\nIt would be our honor if you would be " +
       p.honors.map(function(x){ return x.en + (x.sub ? " (" + x.sub + ")" : ""); }).join(" & ") +
       (adult ? " at my bris" : " at the bris of our son") +
       (when ? ", " + when : "") + (place ? ", at " + place : "") + (time ? ", " + time : "") +
-      ".\n\nYour card is attached." + (fromE ? "\n\n" + fromE : "");
+      "." + (noCard ? "" : "\n\nYour card is attached.") + (fromE ? "\n\n" + fromE : "");
   }
   function canShareFiles(){
     try { return !!(navigator.canShare && navigator.canShare({files:[new File(["x"], "x.png", {type:"image/png"})]})); }
@@ -1802,9 +1825,9 @@ table.honors .step{
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
         if (how === "wa"){
-          var u = "https://wa.me/?text=" + encodeURIComponent(msg);
+          var u = "https://wa.me/" + (p.to || "") + "?text=" + encodeURIComponent(msg);
           if (win) win.location.href = u; else window.open(u, "_blank");
-          toast(p.invite ? "The invitation was saved as a picture. In WhatsApp, choose " + (p.gid ? "the guest" : "the group") + " and attach it." : "The card picture was saved. In WhatsApp, choose the person and attach it.");
+          toast(p.invite ? "The invitation was saved as a picture. In WhatsApp, choose " + (p.gid ? "the guest" : "the group") + " and attach it." : "The card picture was saved. In WhatsApp, " + (p.to ? "" : "choose the person and ") + "attach it.");
         } else if (how === "mail"){
           location.href = "mailto:?subject=" + encodeURIComponent(cardLang(r) === "he" ? (p.invite ? "ברית מילה" : "כיבוד בברית המילה") : (p.invite ? (isAdult(r) ? "My bris" : "The bris of our son") : "An honor at the bris")) +
             "&body=" + encodeURIComponent(msg);
@@ -1818,13 +1841,93 @@ table.honors .step{
       printHtml(ps.map(function(p){ return '<div class="cardpage">' + cardHtml(r, p) + '</div>'; }).join(""));
     });
   }
-  function cardAction(r, act, i){
+  function cardAction(r, act, i, fam){
     var ps = cardPeople(r);
     if (act === "cardprintall") printCards(r, ps);
     else if (!ps[i]) return;
     else if (act === "cardprint") printCards(r, [ps[i]]);
-    else sendCard(r, ps[i], act === "cardwa" ? "wa" : act === "cardmail" ? "mail" : "");
+    else sendCard(r, fam ? Object.assign({to:waDigits((contactOf(r, ps[i].name) || {}).t)}, ps[i]) : ps[i], act === "cardwa" ? "wa" : act === "cardmail" ? "mail" : "");
   }
+
+  /* ---------- the contact of each person being honored ---------- */
+  // Kept only on the parents' own device (localStorage bh_people_<code>), like the
+  // baby's picture: never in the database, because anyone with the family's link can
+  // open the bris. {name: {t: number, all: [numbers]}}
+  function peopleKey(code){ return "bh_people_" + code; }
+  function peopleOf(r){
+    try {
+      if (r.brisDate && r.brisDate < addDays(todayISO(), -30)){ localStorage.removeItem(peopleKey(r.code)); return {}; }
+      return JSON.parse(localStorage.getItem(peopleKey(r.code)) || "{}") || {};
+    } catch (e){ return {}; }
+  }
+  function contactOf(r, name){ var m = peopleOf(r); return Object.prototype.hasOwnProperty.call(m, name) ? m[name] : null; }
+  function keepContact(r, name, c){
+    var m = peopleOf(r); if (c) m[name] = c; else delete m[name];
+    try { localStorage.setItem(peopleKey(r.code), JSON.stringify(m)); return true; }
+    catch (e){ toast("This phone could not keep the contact."); return false; }
+  }
+  // Digits for WhatsApp, or "" when the country is not clear. Ten digits is a US or
+  // Canada number; any other needs its country code (+972...).
+  function waDigits(t){
+    t = String(t || "").trim();
+    var d = t.replace(/\D/g, "");
+    if (t.charAt(0) !== "+"){
+      if (/^00/.test(d)) d = d.slice(2);
+      else if (/^011/.test(d)) d = d.slice(3);
+      else if (/^[2-9]\d{9}$/.test(d)) d = "1" + d;
+      else if (!/^1[2-9]\d{9}$/.test(d)) return "";
+    }
+    return /^[1-9]\d{7,14}$/.test(d) ? d : "";
+  }
+  function contactHtml(r, p, i){
+    var c = contactOf(r, p.name), d = c && waDigits(c.t), id = "ctc" + i;
+    var h = '<div class="ctc" data-ctc="' + i + '">';
+    if (!c) return h + '<label for="' + id + '">Contact of ' + esc(p.name) + '</label>' +
+      '<input id="' + id + '" type="tel" autocomplete="off" placeholder="Phone number" data-ctcnum>' +
+      '<div class="actions"><button class="btn ghost small" data-ctcact="save">Attach</button>' +
+      (canPickContacts() ? '<button class="btn ghost small" data-ctcact="pick">Choose from my contacts</button>' : '') + '</div></div>';
+    h += '<label' + (c.all && c.all.length > 1 ? ' for="' + id + '"' : '') + '>Contact of ' + esc(p.name) + '</label>';
+    if (c.all && c.all.length > 1) h += '<select id="' + id + '" data-ctcsel>' + c.all.map(function(t){
+      return '<option' + (t === c.t ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join("") + '</select>';
+    else h += '<div dir="ltr">' + esc(c.t) + '</div>';
+    if (!d) h += '<p class="hint" style="margin-top:6px">WhatsApp needs the country code for this number, for example +972. Remove it and type it in full.</p>';
+    return h + '<div class="actions">' +
+      (d ? '<a class="btn small" target="_blank" rel="noopener" href="https://wa.me/' + d + '?text=' + encodeURIComponent(cardMessage(r, p, true)) + '">Open their WhatsApp</a>' : '') +
+      '<button class="btn ghost small" data-ctcact="del">Remove</button></div>' +
+      (d ? '<p class="hint" style="margin-top:6px">Opens the chat with your words written. To add the card, press Save picture first, then attach it in the chat.</p>' : '') + '</div>';
+  }
+  function contactRow(el){
+    var box = el.closest && el.closest("[data-ctc]"), r = box && byCode(familyCode); if (!r) return null;
+    var i = +box.getAttribute("data-ctc"), p = cardPeople(r)[i];
+    return p ? {box:box, r:r, p:p, i:i} : null;
+  }
+  function redrawContact(r, name){
+    var i = cardPeople(r).map(function(p){ return p.name; }).indexOf(name), box = i < 0 ? null : document.querySelector('[data-ctc="' + i + '"]');
+    if (box) box.outerHTML = contactHtml(r, cardPeople(r)[i], i);
+  }
+  document.addEventListener("click", function(e){
+    var b = e.target.closest && e.target.closest("[data-ctcact]"), x = b && contactRow(b); if (!x) return;
+    var act = b.getAttribute("data-ctcact"), name = x.p.name;
+    if (act === "del"){ keepContact(x.r, name, null); redrawContact(x.r, name); }
+    else if (act === "save"){
+      var t = x.box.querySelector("[data-ctcnum]").value.trim().slice(0, 40);
+      if (!waDigits(t)){ toast(t ? "Please check the number. Outside the US, start with + and the country code." : "Please type the phone number"); return; }
+      if (keepContact(x.r, name, {t:t, all:[t]})) redrawContact(x.r, name);
+    }
+    else if (act === "pick") navigator.contacts.select(["name","tel"], {multiple:false}).then(function(list){
+      if (!list.length) return;                                  // closed without choosing
+      var seen = {}, tels = (list[0].tel || []).map(function(t){ return String(t).trim().slice(0, 40); }).filter(function(t){
+        var k = waDigits(t) || t.replace(/\D/g, ""); if (!k || seen[k]) return false; seen[k] = 1; return true; });
+      if (!tels.length){ toast("That contact has no phone number"); return; }
+      var first = tels.filter(waDigits)[0] || tels[0];
+      if (keepContact(x.r, name, {t:first, all:tels})) redrawContact(x.r, name);
+    }, function(){ toast("Your contacts could not be opened. You can type the number instead."); });
+  });
+  document.addEventListener("change", function(e){
+    if (!e.target.hasAttribute || !e.target.hasAttribute("data-ctcsel")) return;
+    var x = contactRow(e.target), c = x && contactOf(x.r, x.p.name); if (!c) return;
+    c.t = e.target.value; keepContact(x.r, x.p.name, c); redrawContact(x.r, x.p.name);
+  });
 
   // fam: shown on the family's own link (no time or place settings there).
   function cardsSection(r, fam){
@@ -1865,11 +1968,16 @@ table.honors .step{
         : 'Before the cards are made, check that every name is spelled exactly right. A misspelled name on a card is remembered.') + '</div>' +
       ps.map(function(p){
         return '<div class="nc-row"><div class="nc-name" dir="auto">' + esc(p.name) + '</div>' +
+          (ok && p.heb ? '<div class="nc-name" dir="rtl" style="text-align:left">' + esc(p.heb) + '</div>' : '') +
           '<div class="nc-hon">' + esc(p.honors.map(function(x){ return x.en + (x.sub ? " — " + x.sub : ""); }).join(" · ")) + '</div>' +
           (relationWord(p.name) ? '<div class="nc-rel">The card is addressed to this person, so it reads best with their own name, not “' +
-            esc(relationWord(p.name)) + '” (for example R’ Moshe Weiss).</div>' : '') + '</div>';
+            esc(relationWord(p.name)) + '” (for example R’ Moshe Weiss).</div>' : '') +
+          (ok || isHeb(p.name) ? '' : '<input class="nc-heb" dir="rtl" autocomplete="off" maxlength="80" data-hebname="' + esc(p.name) + '" value="' + esc(p.heb) +
+            '" aria-label="Hebrew name of ' + esc(p.name) + ', optional" placeholder="Hebrew name (optional)">') + '</div>';
       }).join("") +
-      (ok ? '' : '<div class="actions" style="margin-top:12px; align-items:center">' +
+      (ok ? (ps.every(function(p){ return isHeb(p.name); }) ? '' : '<div class="actions" style="margin-top:12px"><button class="btn ghost small" style="min-height:44px" ' +
+          (fam ? 'id="hebEdit"' : 'data-act="hebedit"') + '>Add or change Hebrew names</button></div>')
+        : '<div class="actions" style="margin-top:12px; align-items:center">' +
         '<button class="btn small" ' + (fam ? 'id="cardsOk"' : 'data-act="cardok"') + '>The names are spelled right</button>' +
         '<span class="hint">' + (fam ? 'To fix a name, change it above and press save.' : 'To fix a name, change it in the Kibudim table.') + '</span></div>') +
       '</div>';
@@ -1877,12 +1985,13 @@ table.honors .step{
     return h + '<div class="actions" style="margin:4px 0 14px; align-items:center">' +
         '<button class="btn ghost small" ' + btn("cardprintall") + '>Print all the cards</button>' +
         '<span class="hint">' + ps.length + (ps.length === 1 ? ' card' : ' cards') + ' · 5 × 7 inches · each goes with a short note in your name</span></div>' +
+      (fam ? '<p class="hint" style="margin-bottom:14px">You can attach the contact of each person you are honoring. It stays on this phone only; nobody else sees it, and it isn’t saved in the app.</p>' : '') +
       '<div class="cardgrid">' + ps.map(function(p, i){
         return '<div class="cardbox"><div class="cardscale">' + cardHtml(r, p) + '</div>' +
           '<div class="actions"><button class="btn small" ' + btn("cardwa", i) + '>WhatsApp</button>' +
           '<button class="btn small" ' + btn("cardmail", i) + '>Email</button>' +
           '<button class="btn ghost small" ' + btn("cardsend", i) + '>Save picture</button>' +
-          '<button class="btn ghost small" ' + btn("cardprint", i) + '>Print</button></div></div>';
+          '<button class="btn ghost small" ' + btn("cardprint", i) + '>Print</button></div>' + (fam ? contactHtml(r, p, i) : '') + '</div>';
       }).join("") + '</div>';
   }
 
@@ -2071,6 +2180,23 @@ table.honors .step{
     });
     return rows.concat(extra);
   }
+  // The phone's own contact picker (Chrome on Android). Where there is none, the button is not shown.
+  //   Asks for names only; the app gets nothing but the people the parents tick.
+  function canPickContacts(){
+    return !!(navigator.contacts && navigator.contacts.select && window.ContactsManager);
+  }
+  async function pickContacts(){
+    var list;
+    try { list = await navigator.contacts.select(["name"], {multiple:true}); }
+    catch (e){ toast("Your contacts could not be opened. You can type the names instead."); return; }
+    var box = $("gAdd"); if (!box || !list.length) return;      // closed without choosing
+    var names = list.map(function(c){ return String((c.name || [])[0] || "").trim().replace(/\s+/g, " "); }).filter(Boolean);
+    if (names.length) box.value = [box.value.trim()].concat(names).filter(Boolean).join("\n");
+    if (names.length < list.length) toast((list.length - names.length) + " had no name saved");
+    else toast("Check the names, then press Add to the list");
+    box.rows = Math.min(10, Math.max(3, box.value.split("\n").length));
+    box.focus();
+  }
   function guestPanel(r){
     if (user) return '<p class="hint">The parents keep their guest list on their own link. Guests’ names are not shown to the mohel.</p>';
     return '<label class="check" style="margin-bottom:14px"><input type="checkbox" id="gReplies"' + (r.inviteReplies ? ' checked' : '') + '>' +
@@ -2078,7 +2204,9 @@ table.honors .step{
       '<div id="guestSum"></div>' +
       '<div class="field"><label for="gAdd">Add guests, one on each line</label>' +
         '<textarea id="gAdd" rows="3" dir="auto" placeholder="The Weiss family&#10;Uncle Dovid"></textarea></div>' +
-      '<div class="actions" style="margin-bottom:14px"><button class="btn small" data-gact="add">Add to the list</button></div>' +
+      '<div class="actions" style="margin-bottom:14px"><button class="btn small" data-gact="add" style="min-height:44px">Add to the list</button>' +
+        (canPickContacts() ? '<button class="btn ghost small" data-gact="contacts" style="min-height:44px">Choose from my contacts</button>' : '') + '</div>' +
+      (canPickContacts() ? '<p class="hint" style="margin-bottom:14px">You pick the people. Only their names come in, never a phone number, and you can fix them before you add them.</p>' : '') +
       '<div id="guestRows"></div>' +
       '<p class="hint" style="margin-top:14px">Anyone who has this private link can see the list, so keep the link to yourselves and send guests only the invitation. ' +
       'Guests can’t see the list or each other’s replies. The list is deleted about a month after the bris.</p>';
@@ -2119,6 +2247,7 @@ table.honors .step{
   }
   function guestAction(btn){
     var act = btn.getAttribute("data-gact"), r = byCode(familyCode); if (!r) return;
+    if (act === "contacts"){ pickContacts(); return; }
     var g = listOf(r.code), row = btn.closest(".grow");
     var gid = row && row.getAttribute("data-gid"), gw = row && row.getAttribute("data-gw");
     if (act === "add"){
@@ -2532,6 +2661,11 @@ table.honors .step{
 
     $("familyBack").addEventListener("click", function(){ familyCode = ""; renderFamily(); });
 
+    var heBtn = $("hebEdit");
+    if (heBtn) heBtn.addEventListener("click", function(){
+      var rec = byCode(familyCode); if (!rec) return;
+      captureFamilyInputs(rec); rec.cardNamesOk = ""; persist(rec); render();
+    });
     var okBtn = $("cardsOk");
     if (okBtn) okBtn.addEventListener("click", function(){
       var rec = byCode(familyCode); if (!rec) return;
@@ -2550,7 +2684,7 @@ table.honors .step{
     $("viewFamily").querySelectorAll("[data-fcard]").forEach(function(b){
       b.addEventListener("click", function(){
         var rec = byCode(familyCode); if (!rec) return;
-        cardAction(rec, b.getAttribute("data-fcard"), +b.getAttribute("data-i"));
+        cardAction(rec, b.getAttribute("data-fcard"), +b.getAttribute("data-i"), true);
       });
     });
 
@@ -2670,6 +2804,7 @@ table.honors .step{
       var k = el.getAttribute("data-honor"), v = el.value.trim();
       if (v) rec.honors[k] = v; else delete rec.honors[k];
     });
+    captureHebNames(rec, $("viewFamily"));
     root.querySelectorAll("[data-clabel]").forEach(function(el){
       var id = el.getAttribute("data-clabel");
       (rec.customHonors || []).forEach(function(c){
@@ -3635,7 +3770,8 @@ table.honors .step{
     if (!btn) return;
     var r = byId(selectedId); if (!r) return;
     var act = btn.getAttribute("data-act");
-    if (act === "cardok"){ r.cardNamesOk = cardNamesSig(r); persist(r); keepFocus(render); toast("Names checked. The cards are ready."); return; }
+    if (act === "hebedit"){ r.cardNamesOk = ""; persist(r); keepFocus(render); return; }
+    if (act === "cardok"){ captureHebNames(r, $("detail")); r.cardNamesOk = cardNamesSig(r); persist(r); keepFocus(render); toast("Names checked. The cards are ready."); return; }
     if (/^card(send|wa|mail|print|printall)$/.test(act)){ cardAction(r, act, +btn.getAttribute("data-i")); return; }
 
     if (act === "copy"){
