@@ -786,7 +786,33 @@ table.honors .step{
   function brisTitle(r){
     return r.childEnglish || r.childHebrew || (r.father && !isAdult(r) ? "Son of " + r.father : "Awaiting the family");
   }
-  function certDue(r){ return !!r.brisDate && r.brisDate < todayISO() && !r.certSentAt; }
+  // Not every mohel gives certificates. The switch is in My details (profile.noCerts); with it off,
+  // he can still make one for a single bris (r.certYes). One that was already sent always stays.
+  // Each bris carries the answer (r.noCert), because the family's link cannot read his details.
+  var profileReady = false;
+  function certOn(r){ return !profile.noCerts || !!r.certYes || !!r.certSentAt; }
+  function syncCert(r){
+    if (!user || !profileReady) return;      // his details aren't in yet: don't guess
+    var no = !certOn(r);
+    if (!!r.noCert !== no){ r.noCert = no; persist(r); }
+  }
+  // The certificate words and lists in the workspace, only for what he uses.
+  function certFilters(){
+    var off = !!profile.noCerts, any = function(f){ return records.some(f); };
+    var show = { due: !off || any(certDue), mail: !off || any(toMail), issued: !off || any(function(r){ return r.status === "issued"; }) };
+    if (show[filter] === false) filter = "all";
+    document.querySelectorAll(".chipbtn").forEach(function(b){
+      var f = b.getAttribute("data-filter");
+      if (f in show) b.hidden = !show[f];
+      if (f === "details") b.textContent = off ? "Names are in" : "Ready to issue";
+      b.setAttribute("aria-pressed", String(f === filter));
+    });
+  }
+  function statusOf(r){
+    var st = STATUS[r.status] || STATUS.draft;
+    return r.status === "details" && !certOn(r) ? {cls:st.cls, label:"Names are in"} : st;
+  }
+  function certDue(r){ return certOn(r) && !!r.brisDate && r.brisDate < todayISO() && !r.certSentAt; }
   function toMail(r){ return !!((r.printRequest && r.printRequest.requestedAt) || r.printRequested) && !r.printMailedAt; }
 
   // What the certificate still lacks. The mohel fills most of these in himself.
@@ -840,7 +866,7 @@ table.honors .step{
 
   function markSent(r, via){
     var now = new Date().toISOString();
-    r.certSentAt = now; r.certSentVia = via || "";
+    r.certSentAt = now; r.certSentVia = via || ""; r.noCert = false;
     if (r.status !== "issued"){ r.status = "issued"; r.issuedAt = now; }
     persist(r); render();
   }
@@ -961,6 +987,7 @@ table.honors .step{
   }
 
   function renderList(){
+    certFilters();
     var items = visible();
     var nd = records.filter(certDue).length, nm = records.filter(toMail).length;
     $("nDue").textContent = nd ? nd : "";
@@ -971,7 +998,7 @@ table.honors .step{
       return;
     }
     $("list").innerHTML = items.map(function(r){
-      var st = STATUS[r.status] || STATUS.draft;
+      var st = statusOf(r);
       var nm = '<span class="name' + (r.childEnglish || r.childHebrew ? '' : ' pending') + '" dir="auto">' + esc(brisTitle(r)) + '</span>';
       return '<li><button class="row" data-id="' + esc(r.id) + '" aria-current="' +
         (r.id === selectedId) + '">' + nm +
@@ -1116,7 +1143,8 @@ table.honors .step{
         'Choose a bris on the left, or start a new one.</div>';
       return;
     }
-    var st = STATUS[r.status] || STATUS.draft;
+    var st = statusOf(r), cert = certOn(r);
+    syncCert(r);
     var h = '';
     h += '<div class="detail-head">' +
       '<div class="detail-title">' + esc(brisTitle(r)) +
@@ -1158,7 +1186,7 @@ table.honors .step{
         field("hebrewDob","Hebrew date of birth (as printed)", r.hebrewDob) +
         field("hebrewDate","Hebrew date of the bris (as printed)", r.hebrewDate) +
         field("mohel","Mohel", r.mohel) +
-        field("mohelHebrew","Mohel — Hebrew name (for the certificate)", r.mohelHebrew) +
+        field("mohelHebrew",cert ? "Mohel — Hebrew name (for the certificate)" : "Mohel — Hebrew name", r.mohelHebrew) +
         field("place","Where the bris took place (as printed)", r.place) +
         field("namedAfter","Named after (optional)", r.namedAfter) +
         field("familyPhone","Family phone (for WhatsApp)", r.familyPhone, "tel") +
@@ -1169,8 +1197,8 @@ table.honors .step{
           '<span>Born at night (after sunset). The Hebrew date of birth is the next day.</span></label>' +
         '<label class="check"><input type="checkbox" data-check="hebrewMotherOnly"' + (r.hebrewMotherOnly ? ' checked' : '') + '>' +
           '<span>Father’s name in English only. The Hebrew says “בן” and the mother’s name.</span></label>' +
-        '<label class="check"><input type="checkbox" data-check="namedAfterSmall"' + (r.namedAfterSmall ? ' checked' : '') + '>' +
-          '<span>Show “Named after” as a small line on the certificate</span></label>' +
+        (cert ? '<label class="check"><input type="checkbox" data-check="namedAfterSmall"' + (r.namedAfterSmall ? ' checked' : '') + '>' +
+          '<span>Show “Named after” as a small line on the certificate</span></label>' : '') +
       '</div>' +
       (r.brisDate && r.brisDate <= todayISO()
         ? '<div class="actions"><button class="btn ghost small" data-act="openpinkes">Open in the pinkes</button>' +
@@ -1196,6 +1224,13 @@ table.honors .step{
       '<p class="hint" style="margin-bottom:13px">One invitation for all the guests. The parents have it on their link too, and send it to their own groups.</p>' +
       inviteSection(r, false) + '</div>';
 
+    if (!cert){
+      h += '<div class="section"><h3>Certificate</h3>' +
+        '<p class="hint" style="margin-bottom:11px">You have certificates turned off in My details, so nothing about a certificate shows here or on the parents’ form.</p>' +
+        '<div class="actions"><button class="btn ghost small" data-act="certyes">Make one for this bris</button></div></div>';
+      $("detail").innerHTML = h;
+      return;
+    }
     h += '<div class="section"><h3>Certificate wording</h3>' + templateEditor(r) + '</div>';
 
     var hp = honorsPlace(r);
@@ -1210,6 +1245,8 @@ table.honors .step{
       '</div></div>';
 
     h += '<div class="section" id="sendSection"><h3>Send the certificate</h3>' + sendSection(r) + '</div>';
+    if (profile.noCerts && !r.certSentAt) h += '<div class="section"><div class="actions">' +
+      '<button class="btn ghost small" data-act="certno">No certificate for this bris</button></div></div>';
 
     $("detail").innerHTML = h;
   }
@@ -2554,8 +2591,8 @@ table.honors .step{
     var adult = isAdult(r), noName = nameNotYet(r);
     h += '<div class="family-hero"><div class="kicker">' + (adult && !r.childEnglish ? 'Your bris' : 'Bris of') + '</div>' +
       '<h2>' + esc((!noName && r.childEnglish) || (adult ? "Welcome" : "your son")) + '</h2>' +
-      '<p>' + (noName ? 'Fill in the parents’ names and who receives each kibud. ' : 'Fill in the names below. ') + 'Everything you enter appears on the honor cards ' +
-      'and on the certificate you receive afterwards.</p></div>';
+      '<p>' + (noName ? 'Fill in the parents’ names and who receives each kibud. ' : 'Fill in the names below. ') + 'Everything you enter appears on the honor cards' +
+      (r.noCert ? '' : ' and on the certificate you receive afterwards') + '.</p></div>';
 
     h += '<div class="panel"><div class="section"><h3>' + (adult ? 'About you' : 'The baby') + '</h3><div class="grid2">' +
       (noName ? '' : ffield("childEnglish", adult ? "Your English name" : "English name", r.childEnglish) +
@@ -2563,9 +2600,9 @@ table.honors .step{
       ffield("dob","Date of birth", r.dob, "date") +
       ffield("familyPhone","Your phone", r.familyPhone, "tel") +
       ffield("familyEmail","Your email (optional)", r.familyEmail, "email") +
-    '</div>' + (noName ? '<p class="hint" style="margin-top:6px">We don’t ask for the baby’s name before the bris. From the day after, you can add it here for the certificate.</p>' : '') +
+    '</div>' + (noName ? '<p class="hint" style="margin-top:6px">We don’t ask for the baby’s name before the bris. From the day after, you can add it here' + (r.noCert ? '' : ' for the certificate') + '.</p>' : '') +
     '<p class="hint" style="margin-top:6px">Your phone and email go only to your mohel. They are not shown on this page to anyone else who has the link.</p>' +
-    '</div><div class="section"><h3>' + (adult ? 'Your parents <span style="text-transform:none;letter-spacing:0">(optional — for the certificate)</span>' : 'The parents') + '</h3><div class="grid2">' +
+    '</div><div class="section"><h3>' + (adult ? 'Your parents <span style="text-transform:none;letter-spacing:0">' + (r.noCert ? '(optional)' : '(optional — for the certificate)') + '</span>' : 'The parents') + '</h3><div class="grid2">' +
       ffield("father","Father", r.father) +
       ffield("mother","Mother", r.mother) +
       ffield("fatherHebrew","Father — Hebrew name", r.fatherHebrew) +
@@ -2579,7 +2616,7 @@ table.honors .step{
     '</div>';
 
     h += '<div class="section"><h3>Card language</h3>' +
-      '<div class="field"><label for="langSel">Language for the cards and certificate</label>' +
+      '<div class="field"><label for="langSel">' + (r.noCert ? 'Language for the cards' : 'Language for the cards and certificate') + '</label>' +
       '<select id="langSel">' + LANGUAGES.map(function(L){
         return '<option value="' + L.v + '"' + (r.language === L.v ? " selected" : "") + '>' +
           esc(L.l) + '</option>';
@@ -2829,6 +2866,11 @@ table.honors .step{
 
   /* ---------- mohel profile ---------- */
   function renderProfile(){
+    // What he typed and hasn't saved yet survives a redraw.
+    var typed = [];
+    $("viewMe").querySelectorAll("[data-p]").forEach(function(el){
+      if (el.value !== el.defaultValue) typed.push([el.id, el.value]);
+    });
     $("viewMe").innerHTML =
       '<div class="family"><div class="panel">' +
       '<div class="section"><h3>Your details</h3>' +
@@ -2854,6 +2896,12 @@ table.honors .step{
           '<div class="field" style="grid-column:1 / -1"><label for="p_qe_' + x.g + '">What it means, in English (on English cards, only with your own line)</label>' +
           '<input id="p_qe_' + x.g + '" data-p="qe_' + x.g + '" placeholder="' + esc(CARD_QUOTES[x.g].e) + '" value="' + esc(profile["qe_" + x.g] || "") + '"></div></div>';
       }).join("") +
+      '<h3 style="margin-top:22px">Certificates</h3>' +
+      '<label class="check" style="margin-bottom:6px; padding:8px 0"><input type="checkbox" id="certsOn"' + (profile.noCerts ? '' : ' checked') + '>' +
+        '<span>I give certificates</span></label>' +
+      '<p class="hint" style="margin-bottom:14px">Turn this off if you don’t. Nothing about a certificate will show in your workspace or on the parents’ form. ' +
+        'You can still make one for a single bris, and any you already sent stay as they are.</p>' +
+      '<div id="certsPart"' + (profile.noCerts ? ' hidden' : '') + '>' +
       '<h3 style="margin-top:22px">Your signature on the certificates</h3>' +
       '<p class="hint" style="margin-bottom:10px">Sign on white paper, take a photo, and choose it here. The paper turns clear and only the ink stays.</p>' +
       (profile.signature ? '<div class="sigpreview"><img src="' + profile.signature + '" alt="Your signature"></div>' : '') +
@@ -2863,9 +2911,11 @@ table.honors .step{
         '<input type="file" id="sigFile" accept="image/*" hidden></div>' +
       (profile.signature ? '<label class="check" style="margin-bottom:14px"><input type="checkbox" id="autoSign"' + (profile.autoSign !== false ? ' checked' : '') + '>' +
         '<span>Sign every certificate with it automatically</span></label>' : '') +
+      '</div>' +
       '<div class="actions"><button class="btn" id="saveProfile">Save my details</button></div>' +
       invitesHtml() +
       '</div></div></div>';
+    typed.forEach(function(t){ if ($(t[0])) $(t[0]).value = t[1]; });
     wireInvites();
 
     var saveSig = function(msg){ if (pdoc) pdoc.set(profile).catch(function(){ toast("Could not save your details"); }); renderProfile(); toast(msg); };
@@ -2880,6 +2930,16 @@ table.honors .step{
       });
     });
     if ($("sigRemove")) $("sigRemove").addEventListener("click", function(){ profile.signature = ""; saveSig("Signature removed"); });
+    // Saved at once, and only this: whatever else he is typing on the page stays as it is.
+    $("certsOn").addEventListener("change", function(){
+      var box = this, off = !box.checked;
+      var fail = function(){ profile.noCerts = !off; box.checked = off; $("certsPart").hidden = !off; toast("Could not save your details"); };
+      profile.noCerts = off; $("certsPart").hidden = off;
+      (pdoc ? pdoc.set({ noCerts: off }, { merge: true }) : Promise.resolve()).then(function(){
+        records.forEach(syncCert);
+        toast(off ? "Certificates are off" : "Certificates are on");
+      }, fail);
+    });
     if ($("autoSign")) $("autoSign").addEventListener("change", function(){ profile.autoSign = this.checked; saveSig(this.checked ? "Certificates will be signed" : "Certificates will not be signed"); });
 
     $("saveProfile").addEventListener("click", function(){
@@ -3111,7 +3171,11 @@ table.honors .step{
     r.signature = sigFor();
     return r;
   }
+  var pkCertOpen = "";     // with certificates off, the one entry he chose to make one for
   function pkCertSection(row){
+    if (!certOn(row.bris || {}) && pkCertOpen !== row.key)
+      return '<div class="section"><h3>Certificate</h3><p class="hint" style="margin-bottom:10px">You have certificates turned off in My details.</p>' +
+        '<div class="actions"><button class="btn ghost small" data-pkact="certopen">Make one for this bris</button></div></div>';
     var r = pkCertRec(row), sent = row.bris && row.bris.certSentAt, miss = certMissing(r);
     return '<div class="section"><h3>Certificate</h3>' +
       (miss.length && !sent ? '<div class="note" style="margin-bottom:10px">Still missing on the certificate: ' + esc(miss.join(", ")) +
@@ -3564,6 +3628,7 @@ table.honors .step{
     var row = pkCurrent(); if (!row) return;
     var act = b.getAttribute("data-pkact");
     if (act === "open"){ selectedId = row.bris.id; view = "work"; render(); }
+    else if (act === "certopen"){ pkCertOpen = row.key; keepFocus(renderPinkes); }
     else if (act === "certprint"){ printCert(pkCertRec(row)); }
     else if (act === "certwa" || act === "certmail"){
       var cr = pkEnsureBris(row); syncSig(cr);
@@ -3756,6 +3821,7 @@ table.honors .step{
 
   $("newBris").addEventListener("click", function(){
     var rec = blank(makeCode(), $("newKind").value);
+    rec.noCert = !certOn(rec);
     rec.id = rec.code;
     records.push(rec);
     selectedId = rec.id;
@@ -3792,6 +3858,10 @@ table.honors .step{
     else if (act === "openform"){ view = "family"; familyCode = r.code; render(); }
     else if (act === "sent"){ r.status = "awaiting"; persist(r); render(); toast("Marked as sent"); }
     else if (act === "printcert"){ printCert(r); }
+    else if (act === "certyes" || act === "certno"){
+      r.certYes = act === "certyes"; r.noCert = !certOn(r); persist(r); render();
+      toast(r.certYes ? "The certificate is ready below" : "No certificate for this bris");
+    }
     else if (act === "openpinkes"){
       pkSel = r.id; pkQuery = ""; $("pkSearch").value = ""; pkYear = "all";
       view = "pinkes"; render();
@@ -4099,7 +4169,7 @@ table.honors .step{
   $("signOut").addEventListener("click", function(){ auth.signOut(); });
 
   auth.onAuthStateChanged(function(u){
-    stopAll(); records = []; selectedId = null;
+    stopAll(); records = []; selectedId = null; profileReady = false; $("viewMe").innerHTML = "";
     user = u || null; joinNeeded = false; invites = null;
     if (!user){
       profile = { practice:"", name:"", nameHebrew:"", place:"", phone:"" };
@@ -4121,10 +4191,13 @@ table.honors .step{
       else if (view === "pinkes") renderPkList();
     }, function(){}));
     unsub.push(pdoc.onSnapshot(function(snap){
+      var had = !!profile.noCerts, first = !profileReady;
+      profileReady = true;
       if (!snap.exists) return;
       profile = Object.assign(profile, snap.data() || {});
       $("practiceName").textContent = profile.practice || "";
       if (view === "me") renderProfile();
+      else if (had !== !!profile.noCerts || (first && profile.noCerts)) keepFocus(render);
     }, function(){}));
     unsub.push(tdoc.onSnapshot(function(snap){
       var data = snap.exists ? snap.data() : null;
