@@ -100,7 +100,7 @@ footer p+p{margin-top:10px}
   <h2>The bris</h2>
   <p class="sub">This goes on every card. Leave out anything you don’t know yet and come back to it.</p>
   <div class="grid" style="max-width:760px">
-    <div><h3>Cards in</h3><div class="seg" id="lang"><button type="button" data-v="en">English</button><button type="button" data-v="he" lang="he">עברית</button></div></div>
+    <div><h3>Cards in</h3><div class="seg" id="lang"><button type="button" data-v="en">English</button><button type="button" data-v="he" lang="he">לשון קודש</button></div></div>
     <label class="f" for="fromEn" id="wrapEn"><span>Parents’ names, as they should appear</span><input type="text" id="fromEn" placeholder="Yankel &amp; Rivky Klein" autocomplete="off"></label>
     <label class="f" for="fromHe" id="wrapHe"><span>Parents’ names in Hebrew, as they should appear</span><input type="text" id="fromHe" dir="rtl" placeholder="יעקב ורבקה קליין" autocomplete="off"></label>
     <div class="grid g2">
@@ -180,21 +180,21 @@ var KEY = "bh_familycards", W = 480, H = 672;
 
 /* ---------- the kibudim: same names, wording and lines as the main app (index.html) ---------- */
 var HONORS = [
-  {k:"kvatterin", en:"Kvatterin", he:"קוואטערין", q:"kvatter", n:"Brings the baby in"},
-  {k:"kvatter", en:"Kvatter", he:"קוואטער", q:"kvatter", n:"Takes the baby from the kvatterin"},
-  {k:"kisei", en:"Kisei shel Eliyahu", he:"כסא של אליהו", q:"kisei", n:"Places the baby on the Kisei shel Eliyahu"},
-  {k:"kisei_av", en:"Kisei shel Eliyahu to the father", he:"מכסא של אליהו לאבי הבן", q:"kisei", n:"Gives the baby from the chair to the father"},
-  {k:"sandek", en:"Sandek", he:"סנדקאות", q:"sandek", n:"Holds the baby during the bris"},
-  {k:"sandek_am", en:"Sandek to the Sandek m’umad", he:"מהסנדק לסנדק מעומד", q:"other", n:"Takes the baby from the sandek after the bris"},
-  {k:"amidah", en:"Sandek m’umad", he:"סנדק מעומד", q:"other", n:"Holds the baby during the brachos"},
-  {k:"asher", en:"Brachos", he:"ברכות", q:"brachos", n:"Says the brachos after the bris"},
-  {k:"krias", en:"Krias haShem", he:"קריאת השם", q:"naming", n:"Says the naming"}
+  {k:"kvatterin", v:"be", en:"Kvatterin", he:"קוואטערין", q:"kvatter", n:"Brings the baby in"},
+  {k:"kvatter", v:"be", en:"Kvatter", he:"קוואטער", q:"kvatter", n:"Takes the baby from the kvatterin"},
+  {k:"kisei", v:"place the baby on the", en:"Kisei shel Eliyahu", he:"כסא של אליהו", q:"kisei", n:"Places the baby on the Kisei shel Eliyahu"},
+  {k:"kisei_av", v:"take the baby from the", en:"Kisei shel Eliyahu to the father", he:"מכסא של אליהו לאבי הבן", q:"kisei", n:"Gives the baby from the chair to the father"},
+  {k:"sandek", v:"be", en:"Sandek", he:"סנדקאות", q:"sandek", n:"Holds the baby during the bris"},
+  {k:"sandek_am", v:"take the baby from the", en:"Sandek to the Sandek m’umad", he:"מהסנדק לסנדק מעומד", q:"other", n:"Takes the baby from the sandek after the bris"},
+  {k:"amidah", v:"be", en:"Sandek m’umad", he:"סנדק מעומד", q:"other", n:"Holds the baby during the brachos"},
+  {k:"asher", v:"say the", en:"Brachos", he:"ברכות", q:"brachos", n:"Says the brachos after the bris"},
+  {k:"krias", v:"say the", en:"Krias haShem", he:"קריאת השם", q:"naming", n:"Says the naming"}
 ];
 var BENTCH = [
-  {k:"zimun", en:"Zimun", he:"זימון", q:"other", n:"Leads the bentching"},
+  {k:"zimun", v:"lead the", en:"Zimun", he:"זימון", q:"other", n:"Leads the bentching"},
   {k:"harach_par", s:"אבי הילד ואמו"}, {k:"harach_san", s:"בעל ברית המילה"}, {k:"harach_chi", s:"רך הנימול"},
   {k:"harach_moh", s:"המל בשר הערלה"}, {k:"harach_mas", s:"משיחו"}, {k:"harach_koh", s:"כהן צדק"}
-].map(function(h){ return h.s ? {k:h.k, en:"Harachaman", he:"הרחמן", sub:h.s, q:"other"} : h; });
+].map(function(h){ return h.s ? {k:h.k, en:"Harachaman", he:"הרחמן", sub:h.s, q:"other", v:"say the"} : h; });
 var QUOTES = {
   kvatter:{t:"כל מצוה שקבלו עליהם בשמחה, כגון מילה, עדיין עושין אותה בשמחה", s:"שבת קל ע״א", e:"Every mitzvah they accepted with joy, such as milah, they still do with joy.", se:"Shabbos 130a"},
   kisei:{t:"חייך, אין ישראל עושין ברית מילה עד שאתה רואה בעיניך", s:"פרקי דרבי אליעזר פרק כט", e:"I swear, Israel will make no bris milah unless you see it with your own eyes.", se:"Pirkei d’Rabbi Eliezer, ch. 29"},
@@ -281,12 +281,26 @@ function honorWords(p, he){
   return p.honors.map(function(h){ return (he ? h.he : h.en) + (h.sub ? " (" + h.sub + ")" : ""); }).join(he ? " ו" : " and ");
 }
 
+// Only some kibudim are something one "is" (Sandek); others are said or done.
+function honoredTo(hon){
+  var v = hon[0].v;
+  return "You have been honored " + (v && hon.every(function(h){ return h.v === v; }) ? "to " + v : "with");
+}
+function wouldYou(hon){
+  var out = [], last = null;
+  hon.forEach(function(h){
+    var v = h.v || "accept the kibud of", t = h.en + (h.sub ? " (" + h.sub + ")" : "");
+    out.push(v === last ? t : v + " " + t); last = v;
+  });
+  return out.join(" and ");
+}
+
 /* ---------- the words on a card ---------- */
 // t text, s size, c colour, f "ui" for the small plain letters, w most lines, g space above
 function honorText(p, d){
   var he = S.lang === "he", hon = p.honors, one = hon.length === 1, B = [], b;
   B.push([{t:he ? "בשעה טובה ומוצלחת" : "בשעה טובה", s:19, c:"mut"}, {t:p.name, s:36, w:2, g:9}]);
-  b = [{t:he ? "הננו מתכבדים לכבד אתכם בכיבוד" : "You have been honored to be", s:17, f:"ui", c:"mut"},
+  b = [{t:he ? "הננו מתכבדים לכבד אתכם בכיבוד" : honoredTo(hon), s:17, f:"ui", c:"mut", w:2},
        {t:hon.map(function(h){ return he ? h.he : h.en; }).join(he ? " ו" : " & "), s:one ? 52 : 38, c:"deep", w:3, g:5}];
   if (one && hon[0].sub) b.push({t:hon[0].sub, s:22, c:"deep", g:3});
   b.push({t:he ? "בברית המילה של בננו" : "at the bris of our son", s:23, g:7});
@@ -440,7 +454,7 @@ function message(i, attached){
   var p = people()[i];
   if (he) return "לכבוד " + p.name + "\n\nבשעה טובה ומוצלחת! הננו מתכבדים לכבד אתכם בכיבוד " + honorWords(p, true) + " בברית המילה של בננו" +
     [d ? d.heb : "", pl, t].filter(Boolean).map(function(z){ return ", " + z; }).join("") + "." + (attached ? "\n\nהכרטיס מצורף." : "") + sign;
-  return "Dear " + p.name + ",\n\nIt would be our honor if you would be " + honorWords(p) + " at the bris of our son" +
+  return "Dear " + p.name + ",\n\nIt would be our honor if you would " + wouldYou(p.honors) + " at the bris of our son" +
     (d ? ", " + d.msg : "") + (pl ? ", at " + pl : "") + (t ? ", " + t : "") + "." + (attached ? "\n\nYour card is attached." : "") + sign;
 }
 function canShare(){ try { return !!(navigator.canShare && navigator.canShare({files:[new File(["x"], "x.png", {type:"image/png"})]})); } catch (e){ return false; } }

@@ -1510,6 +1510,24 @@ table.honors .step{
     amidah:["Sandek m'umad","סנדק מעומד"], asher:["Brachos","ברכות"], krias:["Krias haShem","קריאת השם"],
     zimun:["Zimun","זימון"]
   };
+  // What the person is honored to do. Only some kibudim are something one "is" (Sandek);
+  // the brachos, the naming and a Harachaman are said (his correction, Dec 24, 2026).
+  var CARD_VERB = {kvatterin:"be", kvatter:"be", sandek:"be", amidah:"be", kisei:"place the baby on the", kisei_av:"take the baby from the",
+    sandek_am:"take the baby from the", asher:"say the", krias:"say the", zimun:"lead the"};
+  // Above the kibud: "to say the". Two kibudim of different sorts, or one he named himself: "with".
+  function honoredTo(hon){
+    var v = hon[0].v;
+    return "You have been honored " + (v && hon.every(function(x){ return x.v === v; }) ? "to " + v : "with");
+  }
+  // In the note: "if you would be Sandek and say the Brachos".
+  function wouldYou(hon){
+    var out = [], last = null;
+    hon.forEach(function(x){
+      var v = x.v || "accept the kibud of", t = x.en + (x.sub ? " (" + x.sub + ")" : "");
+      out.push(v === last ? t : v + " " + t); last = v;
+    });
+    return out.join(" and ");
+  }
   // The line from the sefarim on each card: the zechus of that kibud, chosen by
   // the mohel (Dec 10, 2026). He can set his own in My details. Never the kvatter segula.
   var QUOTE_GROUPS = [
@@ -1578,9 +1596,9 @@ table.honors .step{
         var name = String((r.honors || {})[f.key] || "").trim().replace(/\s+/g, " ");
         if (!name) return;
         var x;
-        if (h === NAMING_COMBINED) x = {en:"Brachos & Krias haShem", he:"ברכות וקריאת השם", q:"naming"};
-        else if (/^harach_/.test(f.key)) x = {en:"Harachaman", he:"הרחמן", sub:(h.label.split("— ")[1] || ""), q:"other"};
-        else if (CARD_LABEL[f.key]) x = {en:CARD_LABEL[f.key][0], he:CARD_LABEL[f.key][1], q:CARD_QGROUP[f.key] || "other"};
+        if (h === NAMING_COMBINED) x = {en:"Brachos & Krias haShem", he:"ברכות וקריאת השם", q:"naming", v:"say the"};
+        else if (/^harach_/.test(f.key)) x = {en:"Harachaman", he:"הרחמן", sub:(h.label.split("— ")[1] || ""), q:"other", v:"say the"};
+        else if (CARD_LABEL[f.key]) x = {en:CARD_LABEL[f.key][0], he:CARD_LABEL[f.key][1], q:CARD_QGROUP[f.key] || "other", v:CARD_VERB[f.key]};
         else x = {en:h.label, he:h.label, q:"other"};
         if (!by[name]){ by[name] = {name:name, heb:hebNameOf(r, name), honors:[]}; list.push(by[name]); }
         by[name].honors.push(x);
@@ -1654,7 +1672,7 @@ table.honors .step{
     if (!he){
       B.push([{t:"בשעה טובה", he:1, s:20, c:"acc", ls:.02}, {t:p.name, s:32, w:500, wrap:1, gap:24}]
         .concat(p.heb ? [{t:p.heb, he:1, s:22, wrap:1, gap:5}] : []));
-      b2 = [{t:"YOU HAVE BEEN HONORED TO BE", s:14, ls:.17, c:"mut"},
+      b2 = [{t:honoredTo(hon).toUpperCase(), s:14, ls:.17, c:"mut", wrap:1},
             {t:hon.map(function(x){ return x.en; }).join(" & ").toUpperCase(), s:one ? 45 : 34, w:600, ls:.07, c:"acc", wrap:1, lh:1.12, gap:14}];
       if (one && hon[0].sub) b2.push({t:hon[0].sub, he:1, s:20, c:"acc", gap:6});
       b2.push({rule:58, c:"acc", gap:14});
@@ -1839,8 +1857,8 @@ table.honors .step{
         "." + (noCard ? "" : "\n\nהכרטיס מצורף.") + (from ? "\n\n" + from : "");
     }
     var fromE = String(r.cardFrom || "").trim() || cardFromDefault(r, false);
-    return "Dear " + p.name + ",\n\nIt would be our honor if you would be " +
-      p.honors.map(function(x){ return x.en + (x.sub ? " (" + x.sub + ")" : ""); }).join(" & ") +
+    return "Dear " + p.name + ",\n\nIt would be our honor if you would " +
+      wouldYou(p.honors) +
       (adult ? " at my bris" : " at the bris of our son") +
       (when ? ", " + when : "") + (place ? ", at " + place : "") + (time ? ", " + time : "") +
       "." + (noCard ? "" : "\n\nYour card is attached.") + (fromE ? "\n\n" + fromE : "");
