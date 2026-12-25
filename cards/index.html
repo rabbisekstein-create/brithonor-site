@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Make your honor cards</title>
+<meta name="description" content="Free honor cards and an invitation for your son's bris. Put in the names, and send them by WhatsApp or print them. No sign-in.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Bellefair&display=swap">
+<style>
+:root{color-scheme:light;--ground:#a9cbea;--deep:#1c4a80;--ink:#17314f;--soft:#e9f2fa;--mut:#4d6076;--line:#c3d2e0;
+  --show:"Bellefair","Frank Ruhl Libre",Georgia,serif;--ui:"Assistant",Arial,sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.5 var(--ui);overflow-x:clip}
+.in{max-width:1080px;margin:0 auto;padding:0 18px}
+h1,h2{font-family:var(--show);font-weight:400;line-height:1.08;margin:0;color:var(--deep)}
+h1{font-size:clamp(38px,6.4vw,58px)}
+h2{font-size:32px}
+h3{font-size:18px;margin:0 0 4px}
+p{margin:0}
+.hero{background:var(--ground);padding:26px 0 34px}
+.hero .in{display:grid;gap:26px;justify-items:center;text-align:center}
+.hero p{font-size:19px;margin-top:12px;max-width:30em}
+.hero canvas{width:min(290px,74vw);height:auto;display:block;filter:drop-shadow(0 14px 22px rgba(15,35,60,.28))}
+.go{margin-top:20px;justify-content:center}
+.cap{font-size:14px;margin-top:10px;text-align:center}
+section.step{padding:36px 0;border-bottom:1px solid var(--line)}
+.sub{color:var(--mut);margin:8px 0 20px;max-width:38em}
+.grid{display:grid;gap:14px}
+label.f{display:block;font-weight:600}
+label.f span{display:block;margin-bottom:5px}
+label.f small{display:block;font-weight:400;color:var(--mut);font-size:15px;line-height:1.35}
+input[type=text],input[type=date],select{width:100%;min-height:50px;padding:10px 13px;border:1px solid #8ea4ba;border-radius:8px;background:#fff;color:var(--ink);font:17px var(--ui)}
+input::placeholder{color:#76889b}
+:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:10px 20px;border-radius:8px;border:1px solid var(--deep);background:#fff;color:var(--deep);font:700 17px var(--ui);cursor:pointer;text-decoration:none}
+button.main,.btn.main{background:var(--deep);color:#fff}
+button.plain{border-color:transparent;text-decoration:underline;padding:10px 6px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.check{display:flex;gap:12px;align-items:center;min-height:48px;cursor:pointer}
+.check input{width:24px;height:24px;flex:none;accent-color:var(--deep)}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:10px;grid-auto-flow:column}
+.seg button[aria-pressed=true]{background:var(--deep);color:#fff}
+.cloths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:460px}
+.cloths button{flex-direction:column;gap:8px;padding:8px;font-size:15px;border-color:var(--line)}
+.cloths button[aria-pressed=true]{border:3px solid var(--deep);padding:6px}
+.cloths canvas{width:100%;height:auto;display:block;border-radius:4px}
+details summary{min-height:48px;display:flex;align-items:center;font-weight:700;color:var(--deep);cursor:pointer;text-decoration:underline}
+.pic{display:grid;gap:12px;margin-top:14px;max-width:460px}
+.pic input[type=range]{width:100%;height:36px;accent-color:var(--deep)}
+.names{list-style:none;margin:0 0 18px;padding:0;border-top:1px solid var(--line);max-width:640px}
+.names li{padding:12px 0;border-bottom:1px solid var(--line)}
+.names b{font:400 27px/1.15 var(--show);display:block}
+.names span{color:var(--mut)}
+.cards{display:grid;gap:30px;grid-template-columns:minmax(0,1fr)}
+.one canvas,.inv canvas{width:100%;max-width:330px;height:auto;display:block;margin:0 auto 14px;box-shadow:0 6px 18px rgba(15,35,60,.2)}
+.one .row,.inv .row{justify-content:center}
+.one .main,.inv .main{flex:1 1 100%;max-width:330px}
+.empty{background:var(--soft);padding:20px;border-radius:8px}
+footer{background:var(--deep);color:#fff;padding:32px 0 44px}
+footer a{color:#fff}
+footer p+p{margin-top:10px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#10233a;color:#fff;padding:13px 18px;border-radius:8px;max-width:calc(100vw - 32px);width:max-content;z-index:9}
+#sheets{display:none}
+@media(min-width:700px){
+  .hero{padding:46px 0 52px}
+  .hero .in{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);text-align:left;align-items:center;justify-items:start}
+  .go{justify-content:flex-start}
+  .hero .show{justify-self:center}
+  .hero canvas{width:320px}
+  .g2{grid-template-columns:1fr 1fr}
+  .cards{grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{
+  body>*:not(#sheets){display:none!important}
+  #sheets{display:block}
+  .pg{display:flex;align-items:center;justify-content:center;break-after:page;overflow:hidden}
+  .pg:last-child{break-after:auto}
+  .pg img{width:5in;height:7in;display:block}
+}
+</style>
+<style id="paper"></style>
+</head>
+<body>
+<header class="hero"><div class="in">
+  <div>
+    <h1>Honor cards for your son’s bris</h1>
+    <p>Put in who you are honoring. Each one gets a card with their own name, ready to send or print. There is an invitation too.</p>
+    <p>It’s free, and you don’t need to sign in.</p>
+    <div class="row go"><a class="btn main" href="#bris">Make the cards</a></div>
+  </div>
+  <div class="show"><canvas id="heroCard" width="720" height="1008" role="img" aria-label="An honor card"></canvas><p class="cap" id="heroCap">A sample card</p></div>
+</div></header>
+
+<main>
+<section class="step" id="bris"><div class="in">
+  <h2>The bris</h2>
+  <p class="sub">This goes on every card. Leave out anything you don’t know yet and come back to it.</p>
+  <div class="grid" style="max-width:760px">
+    <div><h3>Cards in</h3><div class="seg" id="lang"><button type="button" data-v="en">English</button><button type="button" data-v="he" lang="he">עברית</button></div></div>
+    <label class="f" for="fromEn" id="wrapEn"><span>Parents’ names, as they should appear</span><input type="text" id="fromEn" placeholder="Yankel &amp; Rivky Klein" autocomplete="off"></label>
+    <label class="f" for="fromHe" id="wrapHe"><span>Parents’ names in Hebrew, as they should appear</span><input type="text" id="fromHe" dir="rtl" placeholder="יעקב ורבקה קליין" autocomplete="off"></label>
+    <div class="grid g2">
+      <label class="f" for="date"><span>Date of the bris</span><input type="date" id="date"></label>
+      <label class="f" for="time"><span>Time</span><input type="text" id="time" placeholder="9:30 in the morning" autocomplete="off"></label>
+    </div>
+    <label class="f" for="place"><span>Place</span><input type="text" id="place" dir="auto" placeholder="Khal Bais Yisroel, 12 Forest Road" autocomplete="off"></label>
+  </div>
+</div></section>
+
+<section class="step" id="who"><div class="in">
+  <h2>Who are you honoring?</h2>
+  <p class="sub">Fill in only the ones you are giving out. Write each name the way that person would like to see it. Someone with two kibudim gets one card with both.</p>
+  <div class="grid g2" id="honors" style="max-width:900px"></div>
+  <details id="more" style="margin-top:10px"><summary>Kibudim at bentching</summary><div class="grid g2" id="honors2" style="max-width:900px"></div></details>
+  <div class="grid" id="extra" style="max-width:900px;margin-top:10px"></div>
+  <button type="button" id="addOwn" style="margin-top:10px">Add another kibud</button>
+</div></section>
+
+<section class="step" id="look"><div class="in">
+  <h2>How should they look?</h2>
+  <div class="cloths" id="cloths" style="margin-top:18px"></div>
+  <label class="check" for="quote" style="margin-top:14px"><input type="checkbox" id="quote"><span>Add a line from the sefarim about each kibud</span></label>
+  <h3 style="margin-top:18px">A picture of the baby</h3>
+  <p class="sub" style="margin:4px 0 12px">Only if you want one. It stays on your device.</p>
+  <div class="row"><button type="button" id="pick">Choose a picture</button><button type="button" class="plain" id="unpick" hidden>Remove it</button></div>
+  <input type="file" id="file" accept="image/*" hidden>
+  <div class="pic" id="picTools" hidden>
+    <label class="f" for="pz"><span>Closer</span><input type="range" id="pz" min="1" max="3" step=".02"></label>
+    <label class="f" for="px"><span>Side to side</span><input type="range" id="px" min="0" max="1" step=".01"></label>
+    <label class="f" for="py"><span>Up and down</span><input type="range" id="py" min="0" max="1" step=".01"></label>
+    <label class="check" for="picInv"><input type="checkbox" id="picInv"><span>Put it on the invitation</span></label>
+    <label class="check" for="picCards"><input type="checkbox" id="picCards"><span>Put it on the honor cards <small style="color:var(--mut);font-size:15px">(the line from the sefarim comes off, to make room)</small></span></label>
+  </div>
+</div></section>
+
+<section class="step" id="ready"><div class="in">
+  <h2>Your honor cards</h2>
+  <div id="cardsBox" style="margin-top:16px"></div>
+</div></section>
+
+<section class="step" id="invite"><div class="in">
+  <h2>The invitation</h2>
+  <p class="sub">One invitation for all your guests. Send it to your family and friends, or to a WhatsApp group.</p>
+  <div class="grid g2" style="align-items:start">
+    <div class="grid">
+      <label class="f" for="style"><span>Wording</span><select id="style"><option value="join">Please join us for the bris</option><option value="tell">The bris will take place (no direct invitation)</option></select></label>
+      <label class="f" for="note"><span>Another line, if you want</span><input type="text" id="note" dir="auto" placeholder="Seudah to follow" autocomplete="off"></label>
+    </div>
+    <div class="inv"><canvas id="invCard" width="720" height="1008" role="img" aria-label="Your invitation"></canvas>
+      <div class="row"><button type="button" class="main" data-do="send" data-i="inv">Send the invitation</button><button type="button" data-do="save" data-i="inv">Save picture</button><button type="button" data-do="print" data-i="inv">Print</button></div></div>
+  </div>
+</div></section>
+
+<section class="step" style="border:0"><div class="in">
+  <h2>Printing</h2>
+  <p class="sub">Each card is 5 × 7 inches. On regular paper (8½ × 11), you cut them out. Heavy paper looks best.</p>
+  <label class="f" for="paperSel" style="max-width:460px"><span>Paper in your printer</span><select id="paperSel"><option value="letter">Regular paper, two cards on a page</option><option value="card">5 × 7 card paper</option></select></label>
+  <div class="row" style="margin-top:14px"><button type="button" id="printAll">Print all the honor cards</button></div>
+  <p class="sub" style="margin:26px 0 0">What you write is kept only on this device, so you can close the page and come back. A month after the bris, it is erased the next time you open this page. <button type="button" class="plain" id="wipe">Erase everything now</button></p>
+</div></section>
+</main>
+
+<footer><div class="in">
+  <p style="font:400 26px/1.2 var(--show)">A project of Rabbi Shlome Ekstein, Bris Milah</p>
+  <p>Brit for Every Jew</p>
+  <p>Questions about the bris? <a href="https://wa.me/13478316196?text=Hi%20Rabbi%20Ekstein%2C%20I%20have%20a%20question%20about%20my%20son%27s%20bris%3A">WhatsApp me</a> or visit <a href="https://bris-milah.com">bris-milah.com</a>.</p>
+</div></footer>
+<div id="toast" role="status" hidden></div>
+<div id="sheets" aria-hidden="true"></div>
+
+<script>
+(function(){
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var KEY = "bh_familycards", W = 480, H = 672;
+
+/* ---------- the kibudim: same names, wording and lines as the main app (index.html) ---------- */
+var HONORS = [
+  {k:"kvatterin", en:"Kvatterin", he:"קוואטערין", q:"kvatter", n:"Brings the baby in"},
+  {k:"kvatter", en:"Kvatter", he:"קוואטער", q:"kvatter", n:"Takes the baby from the kvatterin"},
+  {k:"kisei", en:"Kisei shel Eliyahu", he:"כסא של אליהו", q:"kisei", n:"Places the baby on the Kisei shel Eliyahu"},
+  {k:"kisei_av", en:"Kisei shel Eliyahu to the father", he:"מכסא של אליהו לאבי הבן", q:"kisei", n:"Gives the baby from the chair to the father"},
+  {k:"sandek", en:"Sandek", he:"סנדקאות", q:"sandek", n:"Holds the baby during the bris"},
+  {k:"sandek_am", en:"Sandek to the Sandek m’umad", he:"מהסנדק לסנדק מעומד", q:"other", n:"Takes the baby from the sandek after the bris"},
+  {k:"amidah", en:"Sandek m’umad", he:"סנדק מעומד", q:"other", n:"Holds the baby during the brachos"},
+  {k:"asher", en:"Brachos", he:"ברכות", q:"brachos", n:"Says the brachos after the bris"},
+  {k:"krias", en:"Krias haShem", he:"קריאת השם", q:"naming", n:"Says the naming"}
+];
+var BENTCH = [
+  {k:"zimun", en:"Zimun", he:"זימון", q:"other", n:"Leads the bentching"},
+  {k:"harach_par", s:"אבי הילד ואמו"}, {k:"harach_san", s:"בעל ברית המילה"}, {k:"harach_chi", s:"רך הנימול"},
+  {k:"harach_moh", s:"המל בשר הערלה"}, {k:"harach_mas", s:"משיחו"}, {k:"harach_koh", s:"כהן צדק"}
+].map(function(h){ return h.s ? {k:h.k, en:"Harachaman", he:"הרחמן", sub:h.s, q:"other"} : h; });
+var QUOTES = {
+  kvatter:{t:"כל מצוה שקבלו עליהם בשמחה, כגון מילה, עדיין עושין אותה בשמחה", s:"שבת קל ע״א", e:"Every mitzvah they accepted with joy, such as milah, they still do with joy.", se:"Shabbos 130a"},
+  kisei:{t:"חייך, אין ישראל עושין ברית מילה עד שאתה רואה בעיניך", s:"פרקי דרבי אליעזר פרק כט", e:"I swear, Israel will make no bris milah unless you see it with your own eyes.", se:"Pirkei d’Rabbi Eliezer, ch. 29"},
+  sandek:{t:"הסנדק כמקטיר קטורת", s:"רמ״א יו״ד סי׳ רסה סעיף יא", e:"The sandek is like one who offers the ketores.", se:"Rema, Yoreh De’ah 265:11"},
+  brachos:{t:"גדולה מילה, שאלמלא היא לא ברא הקב״ה את עולמו", s:"נדרים לא ע״ב", e:"Great is milah: were it not for it, Hashem would not have created His world.", se:"Nedarim 31b"},
+  naming:{t:"מנין ששמא גרים? דאמר קרא: אשר שם שמות בארץ", s:"ברכות ז ע״ב", e:"A name has an effect, as it says: “Who has set names in the land.”", se:"Berachos 7b"},
+  other:{t:"גדול המעשה יותר מן העושה", s:"בבא בתרא ט ע״א", e:"The one who brings about a mitzvah is greater than the one who does it.", se:"Bava Basra 9a"}
+};
+// ground: the cloth behind; deep: titles and buttons; leaf/leaf2: the branch; fruit: the pomegranates
+var CLOTHS = {
+  sky:  {l:"Sky", ground:"#a9cbea", deep:"#1c4a80", ink:"#17314f", mut:"#4d6076", leaf:"#3b78b5", leaf2:"#8ab6de", fruit:"#d79a2b", fruit2:"#f0c566"},
+  field:{l:"Garden", ground:"#b9cfa4", deep:"#2f5a3a", ink:"#20362a", mut:"#4f6355", leaf:"#4a7d4f", leaf2:"#97b985", fruit:"#c23b36", fruit2:"#e88074"},
+  wine: {l:"Pomegranate", ground:"#8e2a45", deep:"#7d1f39", ink:"#3a1722", mut:"#6b4c55", leaf:"#5f8159", leaf2:"#a3bb93", fruit:"#a92745", fruit2:"#dd6f80"}
+};
+
+/* ---------- what the family wrote; only on this device ---------- */
+var FRESH = {lang:"en", fromEn:"", fromHe:"", date:"", time:"", place:"", honors:{}, own:[], cloth:"sky", quote:true,
+  photo:"", pz:1, px:.5, py:.5, picInv:true, picCards:false, style:"join", note:"", ok:"", paper:"letter"};
+var S = Object.assign({}, FRESH, {honors:{}, own:[]}), img = null;
+function iso(d){ return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+try {
+  var old = JSON.parse(localStorage.getItem(KEY) || "null"), lim = new Date(); lim.setDate(lim.getDate() - 30);
+  if (old && old.date && old.date < iso(lim)) localStorage.removeItem(KEY);
+  else if (old) S = Object.assign(S, old);
+} catch (e){}
+if (!CLOTHS[S.cloth]) S.cloth = "sky";
+var warned = false;
+function keep(){
+  try { localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch (e){ if (!warned){ warned = true; toast("This device can’t keep your work. Finish before closing the page."); } }
+}
+var tt; function toast(m){ var t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(function(){ t.hidden = true; }, 5200); }
+function el(tag, props, kids){
+  var n = Object.assign(document.createElement(tag), props || {});
+  (kids || []).forEach(function(k){ n.append(k); }); return n;
+}
+function tidy(t){ return String(t || "").trim().replace(/\s+/g, " "); }
+function isHeb(t){ return /[\u0590-\u05FF]/.test(t || ""); }
+
+/* ---------- dates ---------- */
+function hebNum(n){
+  var L = [[400,"ת"],[300,"ש"],[200,"ר"],[100,"ק"],[90,"צ"],[80,"פ"],[70,"ע"],[60,"ס"],[50,"נ"],[40,"מ"],[30,"ל"],[20,"כ"],[10,"י"],[9,"ט"],[8,"ח"],[7,"ז"],[6,"ו"],[5,"ה"],[4,"ד"],[3,"ג"],[2,"ב"],[1,"א"]], o = "", t = n % 100;
+  if (t === 15 || t === 16) n -= t; else t = 0;
+  L.forEach(function(x){ while (n >= x[0]){ o += x[1]; n -= x[0]; } });
+  if (t) o += t === 15 ? "טו" : "טז";
+  return o.length === 1 ? o + "׳" : o.slice(0, -1) + "״" + o.slice(-1);
+}
+function hebParts(loc){
+  var d = {};
+  new Intl.DateTimeFormat(loc, {day:"numeric", month:"long", year:"numeric", timeZone:"UTC"}).formatToParts(new Date(S.date + "T12:00:00Z")).forEach(function(x){ d[x.type] = x.value; });
+  return d;
+}
+function dates(){
+  if (!/^(19|20)\d\d-\d\d-\d\d$/.test(S.date)) return null;
+  var d = new Date(S.date + "T12:00:00Z"), o = {}; if (isNaN(d)) return null;
+  o.long = d.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric", year:"numeric", timeZone:"UTC"});
+  o.msg = d.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric", timeZone:"UTC"});
+  o.short = d.toLocaleDateString("en-US", {month:"long", day:"numeric", year:"numeric", timeZone:"UTC"});
+  o.day = ["יום ראשון","יום שני","יום שלישי","יום רביעי","יום חמישי","יום שישי","שבת קודש"][d.getUTCDay()];
+  try {
+    var a = hebParts("en-u-ca-hebrew"), b = hebParts("he-u-ca-hebrew");
+    var m = {Heshvan:"Cheshvan", Tishri:"Tishrei", Tamuz:"Tammuz", Tevet:"Teves", Nisan:"Nissan"}[a.month] || a.month;
+    o.hebEn = a.day + " " + m + " " + String(a.year).replace(/\D.*$/, "");
+    o.heb = hebNum(+b.day) + " " + b.month.replace(/^חשוון$/, "חשון") + " " + hebNum(+b.year % 1000);
+  } catch (e){ o.hebEn = o.heb = ""; }
+  return o;
+}
+
+/* ---------- who gets a card ---------- */
+function people(){
+  var by = {}, list = [];
+  function add(h, name){
+    name = tidy(name); if (!name) return;
+    if (!by["_" + name]) list.push(by["_" + name] = {name:name, honors:[]});
+    by["_" + name].honors.push(h);
+  }
+  HONORS.concat(BENTCH).forEach(function(h){ add(h, S.honors[h.k]); });
+  S.own.forEach(function(o){ if (tidy(o.l)) add({en:tidy(o.l), he:tidy(o.l), q:"other"}, o.n); });
+  return list;
+}
+function sig(){ return JSON.stringify(people().map(function(p){ return p.name; })); }
+function from(){ return tidy(S.lang === "he" ? S.fromHe : S.fromEn); }
+function honorWords(p, he){
+  return p.honors.map(function(h){ return (he ? h.he : h.en) + (h.sub ? " (" + h.sub + ")" : ""); }).join(he ? " ו" : " and ");
+}
+
+/* ---------- the words on a card ---------- */
+// t text, s size, c colour, f "ui" for the small plain letters, w most lines, g space above
+function honorText(p, d){
+  var he = S.lang === "he", hon = p.honors, one = hon.length === 1, B = [], b;
+  B.push([{t:he ? "בשעה טובה ומוצלחת" : "בשעה טובה", s:19, c:"mut"}, {t:p.name, s:36, w:2, g:9}]);
+  b = [{t:he ? "הננו מתכבדים לכבד אתכם בכיבוד" : "You have been honored to be", s:17, f:"ui", c:"mut"},
+       {t:hon.map(function(h){ return he ? h.he : h.en; }).join(he ? " ו" : " & "), s:one ? 52 : 38, c:"deep", w:3, g:5}];
+  if (one && hon[0].sub) b.push({t:hon[0].sub, s:22, c:"deep", g:3});
+  b.push({t:he ? "בברית המילה של בננו" : "at the bris of our son", s:23, g:7});
+  B.push(b); b = [];
+  if (d) b.push({t:he ? d.day + " " + d.heb : d.long, s:18, f:"ui", w:2}, {t:he ? d.short : d.hebEn, s:16, f:"ui", c:"mut", g:1});
+  if (tidy(S.time)) b.push({t:tidy(S.time), s:18, f:"ui", w:2, g:2});
+  if (tidy(S.place)) b.push({t:tidy(S.place), s:18, f:"ui", w:2, g:2});
+  if (b.length) B.push(b);
+  if (from()) B.push([{t:from(), s:25, w:2, c:"deep"}]);
+  if (S.quote && !(img && S.picCards)){      // with a picture there is no room for it at a readable size
+    var q = QUOTES[hon[0].q];
+    b = [{t:"”" + q.t + "“", s:16, c:"mut", w:2}];
+    if (!he) b.push({t:q.e, s:13.5, f:"ui", c:"mut", w:2, g:2});
+    b.push({t:he ? q.s : q.se, s:12.5, f:"ui", c:"mut", g:1});
+    B.push(b);
+  }
+  return B;
+}
+function inviteText(d){
+  var he = S.lang === "he", tell = S.style === "tell", b;
+  var B = [[{t:he ? "בשבח והודיה להשי״ת" : "With thanks to Hashem", s:20, c:"mut"}]];
+  b = [];
+  if (!tell) b.push({t:he ? "הננו שמחים להזמינכם" : "please join us for", s:24});
+  b.push({t:he ? (tell ? "ברית המילה" : "לברית המילה") : "The bris", s:62, c:"deep", g:2});
+  b.push({t:he ? "של בננו" + (tell ? " תתקיים אי״ה" : "") : "of our son", s:27, g:2});
+  if (tell && !he) b.push({t:"will take place, G-d willing", s:20, g:3});
+  B.push(b); b = [];
+  if (d) b.push({t:he ? d.day + " " + d.heb : d.long, s:20, f:"ui", w:2}, {t:he ? d.short : d.hebEn, s:16, f:"ui", c:"mut", g:1});
+  if (tidy(S.time)) b.push({t:tidy(S.time), s:20, f:"ui", w:2, g:5});
+  if (tidy(S.place)) b.push({t:tidy(S.place), s:20, f:"ui", w:2, g:2});
+  if (tidy(S.note)) b.push({t:tidy(S.note), s:18, f:"ui", c:"mut", w:2, g:7});
+  if (b.length) B.push(b);
+  if (from()) B.push([{t:from(), s:28, w:2, c:"deep"}]);
+  return B;
+}
+
+/* ---------- drawing ---------- */
+function font(it, s){ return s + "px " + (it.f === "ui" ? '"Assistant",Arial,sans-serif' : '"Bellefair","Frank Ruhl Libre",Georgia,serif'); }
+function wrap(x, t, max, most){
+  if (x.measureText(t).width <= max) return [t];
+  var ws = t.split(" "), n, i, lines, lim;
+  for (n = 2; n <= (most || 1); n++){
+    // the narrowest even width that fits in n lines, so no word is left alone
+    for (lim = max / 2; lim <= max; lim += max / 40){
+      lines = [""];
+      for (i = 0; i < ws.length; i++){
+        var c = lines[lines.length - 1], y = c ? c + " " + ws[i] : ws[i];
+        if (x.measureText(y).width <= lim || !c) lines[lines.length - 1] = y; else lines.push(ws[i]);
+      }
+      if (lines.length <= n && lines.every(function(l){ return x.measureText(l).width <= max; })) return lines;
+    }
+  }
+  return null;
+}
+function layout(x, B, y0, y1, max){
+  for (var k = 1; ; k *= .96){
+    var tot = 0, out = B.map(function(b){
+      var h = 0, items = b.map(function(it, i){
+        var s = it.s * k, L;
+        for (;;){ x.font = font(it, s); L = wrap(x, it.t, max, it.w); if (L || s < 8) break; s *= .95; }
+        var lh = s * (it.f === "ui" ? 1.28 : 1.08), y = h + (i ? (it.g || 0) * k : 0);
+        L = L || [it.t]; h = y + L.length * lh; return {it:it, s:s, L:L, lh:lh, y:y};
+      });
+      tot += h; return {items:items, h:h};
+    });
+    var free = y1 - y0 - tot;
+    if (free >= 13 * k * (B.length - 1) || k < .5){
+      var gap = B.length > 1 ? Math.min(34, Math.max(4, free / (B.length - 1))) : 0, y = y0 + Math.max(0, (free - gap * (B.length - 1)) / 2);
+      out.forEach(function(b){ b.y = y; y += b.h + gap; });
+      return out;
+    }
+  }
+}
+function leaf(x, px, py, a, len, c){
+  x.save(); x.translate(px, py); x.rotate(a); x.fillStyle = c;
+  x.beginPath(); x.moveTo(0, 0); x.bezierCurveTo(len * .25, -len * .36, len * .75, -len * .3, len, 0); x.bezierCurveTo(len * .75, len * .22, len * .25, len * .26, 0, 0); x.fill();
+  x.strokeStyle = "rgba(255,255,255,.65)"; x.lineWidth = .8; x.beginPath(); x.moveTo(len * .1, 0); x.lineTo(len * .84, 0); x.stroke(); x.restore();
+}
+function fruit(x, px, py, r, a, c){
+  x.save(); x.translate(px, py); x.rotate(a);
+  x.fillStyle = c.fruit; x.beginPath(); x.moveTo(-r * .34, -r * .8); x.lineTo(-r * .5, -r * 1.55); x.lineTo(-r * .16, -r * 1.2); x.lineTo(0, -r * 1.65); x.lineTo(r * .16, -r * 1.2); x.lineTo(r * .5, -r * 1.55); x.lineTo(r * .34, -r * .8); x.fill();
+  x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill();
+  x.save(); x.clip(); x.fillStyle = c.fruit2; x.beginPath(); x.ellipse(-r * .38, -r * .3, r * .42, r * .62, .5, 0, 7); x.fill(); x.restore();
+  x.restore();
+}
+// a branch along a curve; P = four points of a bezier
+function branch(x, P, n, len, c){
+  function at(t){ var u = 1 - t; return [0, 1].map(function(i){ return u*u*u*P[0][i] + 3*u*u*t*P[1][i] + 3*u*t*t*P[2][i] + t*t*t*P[3][i]; }); }
+  x.strokeStyle = c.leaf; x.lineWidth = 1.8; x.lineCap = "round";
+  x.beginPath(); x.moveTo(P[0][0], P[0][1]); x.bezierCurveTo(P[1][0], P[1][1], P[2][0], P[2][1], P[3][0], P[3][1]); x.stroke();
+  for (var i = 0; i <= n; i++){
+    var t = .08 + .92 * i / n, p = at(t), q = at(Math.max(0, t - .02)), a = Math.atan2(p[1] - q[1], p[0] - q[0]), l = len * (1 - .42 * t);
+    if (i === n) leaf(x, p[0], p[1], a, l, c.leaf);
+    else { leaf(x, p[0], p[1], a - .78, l, c.leaf); leaf(x, p[0], p[1], a + .78, l * .92, c.leaf2); }
+  }
+}
+function mirror(x, f){ f(); x.save(); x.translate(W, 0); x.scale(-1, 1); f(); x.restore(); }
+function cloth(x, c, pic){
+  x.fillStyle = c.ground; x.fillRect(0, 0, W, H);
+  // the white cloth with its scalloped edge
+  var m = 27, nx = 17, ny = 25, sx = (W - 2 * m) / nx, sy = (H - 2 * m) / ny, i;
+  x.fillStyle = "#fff"; x.beginPath(); x.rect(m, m, W - 2 * m, H - 2 * m); x.fill();
+  function dot(a, b, r, col){ x.fillStyle = col; x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); }
+  for (i = 0; i < nx; i++){ dot(m + sx * (i + .5), m, sx / 2, "#fff"); dot(m + sx * (i + .5), H - m, sx / 2, "#fff"); }
+  for (i = 0; i < ny; i++){ dot(m, m + sy * (i + .5), sy / 2, "#fff"); dot(W - m, m + sy * (i + .5), sy / 2, "#fff"); }
+  for (i = 0; i < nx; i++){ dot(m + sx * (i + .5), m - 2, 2.3, c.ground); dot(m + sx * (i + .5), H - m + 2, 2.3, c.ground); }
+  for (i = 0; i < ny; i++){ dot(m - 2, m + sy * (i + .5), 2.3, c.ground); dot(W - m + 2, m + sy * (i + .5), 2.3, c.ground); }
+  x.strokeStyle = c.leaf2; x.lineWidth = 1.6; x.setLineDash([7, 5]); x.strokeRect(m + 12, m + 12, W - 2 * m - 24, H - 2 * m - 24); x.setLineDash([]);
+  if (pic){
+    mirror(x, function(){ branch(x, [[240,234],[150,236],[118,160],[158,84]], 7, 27, c); fruit(x, 126, 176, 9, -.6, c); });
+    fruit(x, 240, 236, 12, 0, c);
+  } else {
+    mirror(x, function(){ branch(x, [[232,86],[190,112],[140,112],[88,74]], 7, 31, c); fruit(x, 176, 118, 8, 2.7, c); });
+    fruit(x, 240, 90, 16, 0, c);
+  }
+  mirror(x, function(){ branch(x, [[54,618],[88,626],[126,622],[160,606]], 4, 20, c); branch(x, [[54,618],[48,592],[52,566],[64,544]], 4, 19, c); fruit(x, 58, 614, 9, -.7, c); });
+}
+function drawPic(x, cx, cy, r, c){
+  var side = Math.min(img.width, img.height) / S.pz;
+  x.save(); x.beginPath(); x.arc(cx, cy, r, 0, 7); x.clip();
+  x.drawImage(img, (img.width - side) * S.px, (img.height - side) * S.py, side, side, cx - r, cy - r, r * 2, r * 2); x.restore();
+  x.strokeStyle = "#fff"; x.lineWidth = 5; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.stroke();
+  x.strokeStyle = c.leaf2; x.lineWidth = 1.6; x.beginPath(); x.arc(cx, cy, r + 3, 0, 7); x.stroke();
+}
+function draw(cv, B, pic, name){
+  var c = CLOTHS[name || S.cloth], x = cv.getContext("2d"), k = cv.width / W;
+  x.setTransform(k, 0, 0, k, 0, 0); cloth(x, c, pic);
+  if (pic) drawPic(x, 240, 142, 78, c);
+  if (!B) return cv;
+  x.textAlign = "center"; x.textBaseline = "middle";
+  layout(x, B, pic ? 262 : 142, 590, 336).forEach(function(b){ b.items.forEach(function(f){
+    x.font = font(f.it, f.s); x.fillStyle = c[f.it.c || "ink"];
+    f.L.forEach(function(l, i){ x.direction = isHeb(l) ? "rtl" : "ltr"; x.fillText(l, 240, b.y + f.y + (i + .5) * f.lh); });
+  }); });
+  return cv;
+}
+function canvas(w){ var c = document.createElement("canvas"); c.width = w; c.height = w * H / W; return c; }
+function drawThing(cv, i){
+  return i === "inv" ? draw(cv, inviteText(dates()), !!img && S.picInv) : draw(cv, honorText(people()[i], dates()), !!img && S.picCards);
+}
+
+/* ---------- sending, saving, printing ---------- */
+function message(i, attached){
+  var he = S.lang === "he", d = dates(), t = tidy(S.time), pl = tidy(S.place), sign = from() ? "\n\n" + from() : "";
+  if (i === "inv"){
+    var tell = S.style === "tell";
+    return (he ? "בשבח והודיה להשי״ת, " + (tell ? "ברית המילה של בננו תתקיים אי״ה:" : "הננו שמחים להזמינכם לברית המילה של בננו:")
+      : "With thanks to Hashem, " + (tell ? "the bris of our son will take place, G-d willing:" : "please join us for the bris of our son:")) + "\n\n" +
+      [d ? (he ? d.day + " " + d.heb : d.msg) : "", t, pl].filter(Boolean).join("\n") + (tidy(S.note) ? "\n\n" + tidy(S.note) : "") + sign;
+  }
+  var p = people()[i];
+  if (he) return "לכבוד " + p.name + "\n\nבשעה טובה ומוצלחת! הננו מתכבדים לכבד אתכם בכיבוד " + honorWords(p, true) + " בברית המילה של בננו" +
+    [d ? d.heb : "", pl, t].filter(Boolean).map(function(z){ return ", " + z; }).join("") + "." + (attached ? "\n\nהכרטיס מצורף." : "") + sign;
+  return "Dear " + p.name + ",\n\nIt would be our honor if you would be " + honorWords(p) + " at the bris of our son" +
+    (d ? ", " + d.msg : "") + (pl ? ", at " + pl : "") + (t ? ", " + t : "") + "." + (attached ? "\n\nYour card is attached." : "") + sign;
+}
+function canShare(){ try { return !!(navigator.canShare && navigator.canShare({files:[new File(["x"], "x.png", {type:"image/png"})]})); } catch (e){ return false; } }
+function out(i, how){
+  var share = how === "send" && canShare(), win = how === "send" && !share ? window.open("about:blank", "_blank") : null;
+  var name = i === "inv" ? "Bris invitation" : "Honor card - " + people()[i].name.replace(/[\\\/:*?"<>|]/g, "").slice(0, 60), msg = message(i, true);
+  drawThing(canvas(1200), i).toBlob(function(b){
+    if (!b){ if (win) win.close(); toast("The picture could not be made. Please try again."); return; }
+    if (share){
+      navigator.share({files:[new File([b], name + ".png", {type:"image/png"})], text:msg}).catch(function(e){ if (e && e.name !== "AbortError") toast("Your phone could not open the share menu. Use Save picture."); });
+      return;
+    }
+    var a = el("a", {href:URL.createObjectURL(b), download:name + ".png"}); document.body.append(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 5000);
+    if (how !== "send"){ toast("The picture was saved."); return; }
+    var u = "https://wa.me/?text=" + encodeURIComponent(msg);
+    if (win) win.location.href = u; else location.href = u;
+    toast("The picture was saved. In WhatsApp, choose who gets it and attach the picture.");
+  }, "image/png");
+}
+function print(list){
+  var two = S.paper !== "card", w = two ? "11in" : "5in", h = two ? "8.5in" : "7in", box = $("sheets"), imgs = [];
+  $("paper").textContent = "@media print{@page{size:" + (two ? "letter landscape" : "5in 7in") + ";margin:0}.pg{width:" + w + ";height:" + h + "}}";
+  box.textContent = "";
+  for (var i = 0; i < list.length; i += two ? 2 : 1){
+    var pg = el("div", {className:"pg"});
+    list.slice(i, i + (two ? 2 : 1)).forEach(function(j){ var m = el("img", {alt:"", src:drawThing(canvas(1440), j).toDataURL("image/jpeg", .94)}); imgs.push(m); pg.append(m); });
+    box.append(pg);
+  }
+  Promise.all(imgs.map(function(m){ return m.decode ? m.decode().catch(function(){}) : 0; })).then(function(){ window.print(); });
+}
+
+/* ---------- the page ---------- */
+function honorField(h){
+  var i = el("input", {type:"text", id:"h_" + h.k, value:S.honors[h.k] || "", autocomplete:"off", dir:"auto"});
+  i.addEventListener("input", function(){ if (tidy(i.value)) S.honors[h.k] = i.value; else delete S.honors[h.k]; changed(); });
+  var sp = el("span", {}, [h.sub ? "הרחמן, " + h.sub : h.en]); if (h.n) sp.append(el("small", {textContent:h.n}));
+  var l = el("label", {className:"f"}, [sp, i]); l.htmlFor = i.id; return l;
+}
+function ownFields(){
+  var box = $("extra"); box.textContent = "";
+  S.own.forEach(function(o, n){
+    var a = el("input", {type:"text", id:"ol" + n, value:o.l, autocomplete:"off", dir:"auto"}), b = el("input", {type:"text", id:"on" + n, value:o.n, autocomplete:"off", dir:"auto"});
+    a.addEventListener("input", function(){ o.l = a.value; changed(); }); b.addEventListener("input", function(){ o.n = b.value; changed(); });
+    var la = el("label", {className:"f"}, [el("span", {textContent:"The kibud"}), a]), lb = el("label", {className:"f"}, [el("span", {textContent:"Name"}), b]);
+    la.htmlFor = a.id; lb.htmlFor = b.id;
+    var rm = el("button", {type:"button", className:"plain", textContent:"Remove this one"});
+    rm.addEventListener("click", function(){ S.own.splice(n, 1); ownFields(); changed(); });
+    box.append(el("div", {}, [el("div", {className:"grid g2"}, [la, lb]), rm]));
+  });
+}
+function cardList(){
+  var box = $("cardsBox"), ps = people(); box.textContent = ""; $("printAll").disabled = false;
+  if (!ps.length){ box.append(el("p", {className:"empty", textContent:"Write a name next to a kibud above, and the card shows up here."})); return; }
+  if (S.ok !== sig()){
+    var ul = el("ul", {className:"names"}, ps.map(function(p){ return el("li", {}, [el("b", {textContent:p.name, dir:"auto"}), el("span", {textContent:honorWords(p, S.lang === "he"), dir:"auto"})]); }));
+    var ok = el("button", {type:"button", className:"main", id:"okNames", textContent:"The names are spelled right"});
+    ok.addEventListener("click", function(){ S.ok = sig(); keep(); cardList(); $("ready").scrollIntoView(); });
+    box.append(el("p", {className:"sub", textContent:"First check that every name is exactly right. To fix one, change it above."}), ul, ok);
+    return;
+  }
+  box.append(el("div", {className:"cards"}, ps.map(function(p, i){
+    var cv = canvas(720); cv.setAttribute("role", "img"); cv.setAttribute("aria-label", "Card for " + p.name); drawThing(cv, i);
+    function b(t, d, c){ var n = el("button", {type:"button", textContent:t, className:c || ""}); n.dataset.do = d; n.dataset.i = i; n.setAttribute("aria-label", t + ", " + p.name); return n; }
+    return el("div", {className:"one"}, [cv, el("div", {className:"row"}, [b("Send this card", "send", "main"), b("Save picture", "save"), b("Print", "print")])]);
+  })));
+}
+var SAMPLE = {name:"R’ Moshe Weiss", honors:[HONORS[4]]};
+function hero(){
+  var ps = people(), real = ps.length > 0, t = honorText(ps[0] || SAMPLE, dates());
+  if (!real && !from()) t.splice(2, 0, [{t:"Yankel & Rivky Klein", s:25, c:"deep"}]);
+  draw($("heroCard"), t, !!img && S.picCards); $("heroCap").textContent = real ? "Your first card" : "A sample card";
+}
+var wait;
+function paint(){ hero(); draw($("invCard"), inviteText(dates()), !!img && S.picInv); cardList(); }
+function changed(){ keep(); clearTimeout(wait); wait = setTimeout(paint, 220); }
+function dress(){
+  var c = CLOTHS[S.cloth], r = document.documentElement.style;
+  r.setProperty("--ground", S.cloth === "wine" ? "#ecc9cf" : c.ground); r.setProperty("--deep", c.deep); r.setProperty("--ink", c.ink); r.setProperty("--mut", c.mut);
+  document.querySelectorAll("#cloths button").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.v === S.cloth)); });
+  document.querySelectorAll("#lang button").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.v === S.lang)); });
+  $("wrapEn").hidden = S.lang === "he"; $("wrapHe").hidden = S.lang !== "he";
+  $("picTools").hidden = $("unpick").hidden = !img; $("pick").textContent = img ? "Choose another picture" : "Choose a picture";
+}
+function fill(){
+  ["fromEn","fromHe","date","time","place","note","style"].forEach(function(k){ $(k).value = S[k]; });
+  ["pz","px","py"].forEach(function(k){ $(k).value = S[k]; });
+  ["quote","picInv","picCards"].forEach(function(k){ $(k).checked = !!S[k]; });
+  $("paperSel").value = S.paper;
+  $("honors").replaceChildren.apply($("honors"), HONORS.map(honorField)); $("honors2").replaceChildren.apply($("honors2"), BENTCH.map(honorField));
+  $("more").open = BENTCH.some(function(h){ return S.honors[h.k]; }); ownFields(); dress();
+}
+["fromEn","fromHe","date","time","place","note","style"].forEach(function(k){ $(k).addEventListener("input", function(){ S[k] = $(k).value; changed(); }); });
+["pz","px","py"].forEach(function(k){ $(k).addEventListener("input", function(){ S[k] = +$(k).value; changed(); }); });
+["quote","picInv","picCards"].forEach(function(k){ $(k).addEventListener("change", function(){ S[k] = $(k).checked; changed(); }); });
+$("paperSel").addEventListener("change", function(){ S.paper = $("paperSel").value; keep(); });
+$("lang").addEventListener("click", function(e){ var b = e.target.closest("button"); if (b){ S.lang = b.dataset.v; dress(); changed(); } });
+Object.keys(CLOTHS).forEach(function(k){
+  var cv = canvas(240); draw(cv, null, false, k); var b = el("button", {type:"button"}, [cv, CLOTHS[k].l]); b.dataset.v = k;
+  b.addEventListener("click", function(){ S.cloth = k; dress(); changed(); }); $("cloths").append(b);
+});
+$("addOwn").addEventListener("click", function(){ S.own.push({l:"", n:""}); ownFields(); $("ol" + (S.own.length - 1)).focus(); });
+$("pick").addEventListener("click", function(){ $("file").click(); });
+$("unpick").addEventListener("click", function(){ img = null; S.photo = ""; dress(); changed(); });
+$("file").addEventListener("change", function(){
+  var f = this.files && this.files[0]; this.value = ""; if (!f) return;
+  var u = URL.createObjectURL(f), m = new Image();
+  m.onerror = function(){ URL.revokeObjectURL(u); toast("That picture can’t be opened. Try another one."); };
+  m.onload = function(){
+    var k = Math.min(1, 1100 / Math.max(m.width, m.height)), c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(m.width * k)); c.height = Math.max(1, Math.round(m.height * k)); c.getContext("2d").drawImage(m, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(u); img = c; S.photo = c.toDataURL("image/jpeg", .86); S.pz = 1; S.px = S.py = .5; S.picInv = true;
+    ["pz","px","py"].forEach(function(z){ $(z).value = S[z]; }); $("picInv").checked = true; dress(); changed();
+  };
+  m.src = u;
+});
+document.addEventListener("click", function(e){
+  var b = e.target.closest("[data-do]"); if (!b) return;
+  var i = b.dataset.i === "inv" ? "inv" : +b.dataset.i;
+  if (i !== "inv" && (S.ok !== sig() || !people()[i])){ cardList(); return; }
+  if (b.dataset.do === "print") print([i]); else out(i, b.dataset.do);
+});
+$("printAll").addEventListener("click", function(){
+  var ps = people();
+  if (!ps.length || S.ok !== sig()){ toast(ps.length ? "First check the names, under Your honor cards." : "Write in a name first."); $("ready").scrollIntoView(); return; }
+  print(ps.map(function(p, i){ return i; }));
+});
+$("wipe").addEventListener("click", function(){
+  if (!confirm("Erase all the names and the picture from this device?")) return;
+  try { localStorage.removeItem(KEY); } catch (e){}
+  S = Object.assign({}, FRESH, {honors:{}, own:[]}); img = null; fill(); paint(); scrollTo(0, 0); toast("Everything was erased.");
+});
+fill(); paint();
+if (S.photo){ var sv = new Image(); sv.onload = function(){ img = sv; dress(); paint(); }; sv.src = S.photo; }
+if (document.fonts) Promise.all(['20px "Bellefair"', '20px "Assistant"'].map(function(f){ return document.fonts.load(f, "Aא"); })).then(paint, function(){});
+})();
+</script>
+<script>
+  // Visit counter (GoatCounter; no cookies). Only a fixed page name is sent.
+  if (/^(www\.)?brithonor\.com$/.test(location.hostname)) {
+    new Image().src = "https://brismilah.goatcounter.com/count?p=%2Fbrithonor.com%2Fcards%2F&t=Brit%20Honor%20family%20cards&rnd=" + Math.random().toString(36).slice(2);
+  }
+</script>
+</body>
+</html>
